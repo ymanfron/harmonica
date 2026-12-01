@@ -1098,10 +1098,13 @@ function courseToken(ch, maxHole){
   if(inner!=null){ inner=inner.replace(/\s+/g,''); if(!/^[\d=]/.test(inner)) return null;
     parts = inner.indexOf('=')>=0 ? inner.split('=') : (new RegExp('['+CQ+']').test(inner) ? inner.match(new RegExp('\\d['+CQ+']*','g')) : [inner]); }
   else parts=[single];
-  var specs=[]; for(var i=0;i<parts.length;i++){ var sp=parseToken(sign+parts[i], maxHole); if(!sp) return null; specs=specs.concat(sp); }
+  var specs=[]; for(var i=0;i<parts.length;i++){ var pt=parts[i], sp=parseToken(sign+pt, maxHole);
+    /* acorde com bend (-(34)''): cada furo dobra até onde consegue */
+    while(!sp && inner!=null && parts.length>1 && /['’′´`‘"”“]$/.test(pt)){ pt=pt.slice(0,-1); sp=parseToken(sign+pt, maxHole); }
+    if(!sp) return null; specs=specs.concat(sp); }
   return { specs:specs, pre:lead+(dip?'/':''), post:(fall?'\\':'')+sus, dip:dip, fall:fall, gliss:!!(lead||sus), trill:inner!=null && inner.indexOf('=')>=0 };
 }
-var DECOR=/^(?:[-–—_~|\/\\.,;:=>→]+|x\d+|\d+x|\(x\d+\)|\[.*\]|\d+:\d+.*|\((?:sl|fl|tr|vib)\.?\))$/i;
+var DECOR=/^(?:[-–—_~|\/\\.,;:=>→]+|x\d+|\d+x|\(x\d+\)|\(\d+x\)|\[.*\]|\d+:\d+.*|\((?:sl|fl|tr|vib)\.?\))$/i;
 /* legenda de tab em inglês: ←→ / ↔ / <-> = warble (vira o trinado -(4=5)); → / -> / --> = slide, rip;
    (sl.) (fl.) (tr.) (vib.) = técnica; ---- depois da nota = segurar. Tudo vira marcação que não atrapalha a leitura das notas. */
 function tabLineNorm(line){
@@ -1111,6 +1114,11 @@ function tabLineNorm(line){
   line=line.replace(new RegExp('\\s*'+W,'g'),' ↔');
   line=line.replace(/\s*(?:-+>|→|⟶|➔|➜|⇒)\s*/g,' → ');
   line=line.replace(/\((?:sl|fl|tr|vib)\.?\)/gi,' $& ');
+  /* 01/12 (Harmoniclass, Módulo III): T6 = tongue slap (toca a mesma nota), 6^ e 6over = overblow, -(34)' = acorde com bend */
+  line=line.replace(/(^|[\s…\/]|\.{2,})T(?=[+\-−–]?\(?\d)/g,'$1');
+  line=line.replace(/(\d)\^/g,'$1o').replace(/(\d)over\b/gi,'$1o');
+  line=line.replace(/([+\-−–]?)\((\d{2,})\)(['’′´`‘"”“]+)/g,function(all,sg,d,mk){ var n=mk.replace(/["”“]/g,"''").length, draw=/[\-−–]/.test(sg), lim=draw?{1:1,2:2,3:3,4:1,5:1,6:1}:{7:1,8:1,9:1,10:2};
+    return sg+'('+d.split('').map(function(x){ var k=Math.min(n, lim[x]||0); return x+new Array(k+1).join("'"); }).join('')+')'; });
   line=line.replace(/(\d[^\s-]*?)(-{2,})(?=\s|$)/g,'$1 $2');
   return line;
 }
@@ -4964,7 +4972,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 62 (01/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 63 (01/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -5726,7 +5734,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=62;
+var APP_VER=63;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
