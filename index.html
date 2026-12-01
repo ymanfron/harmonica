@@ -461,6 +461,10 @@ input[type=checkbox]{accent-color:var(--p);width:18px;height:18px}
 .rp-prog{display:grid;grid-template-columns:minmax(60px,1fr) auto;gap:10px;align-items:center;max-width:420px;margin-top:2px}
 .rp-ins{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
 .ed-fmt{margin-bottom:8px;max-width:420px}
+.mx-row{margin-bottom:8px;align-items:center;gap:10px}
+.mx-box{border:1px solid var(--olv);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
+.mx-prev{margin:0;font-family:var(--mono,monospace);font-size:12.5px;white-space:pre-wrap;opacity:.85}
+.small.warn{color:#c9962e}
 .fp-pair{display:grid;grid-template-columns:minmax(140px,1fr) 2fr;gap:12px;align-items:start}
 .fp-cell{display:flex;flex-direction:column;gap:4px}
 .fp-cell .fp-est,.fp-obs{width:100%;max-width:none;box-sizing:border-box}
@@ -1281,8 +1285,9 @@ function notasParse(text){
   var prev=null;
   return String(text||'').replace(/[​-‏﻿]/g,'').split('\n').map(function(line){
     var items=[];
-    line.split(/[\s,;\/]+|\s*[-–—]\s*/).filter(Boolean).forEach(function(w){
+    line.replace(/-{2,}/g,function(m){ return ' '+m.replace(/-/g,'~')+' '; }).split(/[\s,;\/]+|\s*[-–—]\s*/).filter(Boolean).forEach(function(w){
       if(/^\|+$/.test(w)){ items.push({ type:'bar', raw:'|' }); return; }
+      if(/^~{2,}$/.test(w)){ items.push({ type:'text', raw:w.replace(/~/g,'-') }); return; }
       var n=notaToken(w);
       if(!n){ items.push({ type:'text', raw:w }); return; }
       var midi;
@@ -1309,6 +1314,53 @@ function notasToTab(text, harp, octMode, allowOver){
     var n=best.a[k++]; return n ? tok(n) : '?'+it.raw; }).join(' '); }).join('\n');
   return { text:out, notes:flat.length, miss:best.miss, bends:best.bends, over:best.over, oct:best.o/12, score:best.score };
 }
+/* ---------- 01/12: partitura MusicXML → notas (flauta, sax…) ---------- */
+var MX_STEP={C:0,D:2,E:4,F:5,G:7,A:9,B:11}, MX_SOLF=['Dó','Dó#','Ré','Mib','Mi','Fá','Fá#','Sol','Sol#','Lá','Sib','Si'];
+function mxParse(xmlText){
+  var doc=new DOMParser().parseFromString(xmlText,'application/xml');
+  if(doc.getElementsByTagName('parsererror').length) throw new Error('arquivo não é um MusicXML válido');
+  var root=doc.documentElement; if(!root || root.nodeName!=='score-partwise') throw new Error(root&&root.nodeName==='score-timewise'?'formato "timewise" não suportado — exporte de novo como MusicXML normal':'não encontrei a partitura dentro do arquivo');
+  var q=function(el,sel){ return el ? el.querySelector(sel) : null; }, tx=function(el,sel){ var n=q(el,sel); return n ? n.textContent.trim() : ''; };
+  var title=tx(root,'work > work-title')||tx(root,'movement-title')||'', names={};
+  Array.prototype.forEach.call(root.querySelectorAll('part-list > score-part'),function(sp){ names[sp.getAttribute('id')]=tx(sp,'part-name')||tx(sp,'score-instrument > instrument-name')||sp.getAttribute('id'); });
+  var parts=Array.prototype.map.call(root.querySelectorAll(':scope > part'),function(p){
+    var div=1, tr=null, tempo=0, voice=null, measures=[], last=null, notes=0;
+    Array.prototype.forEach.call(p.querySelectorAll(':scope > measure'),function(m){
+      var evs=[];
+      Array.prototype.forEach.call(m.children,function(c){
+        if(c.nodeName==='attributes'){ var d=tx(c,'divisions'); if(d) div=parseFloat(d)||div; var t=q(c,'transpose'); if(t) tr={ ch:parseInt(tx(t,'chromatic')||'0',10)||0, oc:parseInt(tx(t,'octave-change')||'0',10)||0 }; }
+        else if(c.nodeName==='direction' || c.nodeName==='sound'){ var s=c.nodeName==='sound'?c:q(c,'sound'); var tp=s&&s.getAttribute('tempo'); var pm=tx(c,'metronome > per-minute'); if(!tempo) tempo=Math.round(parseFloat(tp||pm||'0'))||0; }
+        else if(c.nodeName==='note'){
+          if(q(c,'grace') || q(c,'chord') || q(c,'cue')) return;
+          var v=tx(c,'voice')||'1'; if(voice==null) voice=v; if(v!==voice) return;
+          var beats=(parseFloat(tx(c,'duration'))||0)/div;
+          if(q(c,'rest')){ evs.push({ rest:true, beats:beats }); last=null; return; }
+          var st=tx(c,'pitch > step'), oc=parseInt(tx(c,'pitch > octave'),10), al=parseFloat(tx(c,'pitch > alter')||'0')||0;
+          if(!(st in MX_STEP) || isNaN(oc)) return;
+          var midi=12*(oc+1)+MX_STEP[st]+Math.round(al);
+          var tieStop=Array.prototype.some.call(c.querySelectorAll('tie'),function(t){ return t.getAttribute('type')==='stop'; });
+          if(tieStop && last && last.midi===midi){ last.beats+=beats; return; }
+          last={ midi:midi, beats:beats }; evs.push(last); notes++;
+        }
+        else if(c.nodeName==='backup' || c.nodeName==='forward'){ /* outras vozes: ignoradas */ }
+      });
+      measures.push(evs);
+    });
+    return { id:p.getAttribute('id'), name:names[p.getAttribute('id')]||p.getAttribute('id'), tr:tr, tempo:tempo, measures:measures, notes:notes };
+  }).filter(function(p){ return p.notes>0; });
+  return { title:title, parts:parts };
+}
+function mxToNotas(part, shift){
+  var lines=[], cur=[];
+  part.measures.forEach(function(evs,i){
+    var toks=[];
+    evs.forEach(function(e){ if(e.rest) return; var m=e.midi+shift, b=Math.round(e.beats);
+      toks.push(MX_SOLF[mod(m,12)]+(Math.floor(m/12)-1)+(b>=2?' '+new Array(b+1).join('-'):'')); });
+    cur.push(toks.length ? toks.join(' ') : '');
+    if(cur.length===4 || i===part.measures.length-1){ lines.push(cur.filter(function(x){ return x; }).join(' | ')); cur=[]; }
+  });
+  return lines.filter(Boolean).join('\n');
+}
 function notasCount(text){ var n=0; notasParse(text).forEach(function(l){ l.forEach(function(it){ if(it.type==='note') n++; }); }); return n; }
 function isNotas(text){ var n=notasCount(text); if(n<2) return false; var t=0; parseTab(text, makeDiatonic(0)).forEach(function(l){ l.items.forEach(function(it){ if(it.type==='note' && it.valid) t++; }); }); return n>t; }
 function notasSugereGaita(text, allowOver){
@@ -1321,7 +1373,7 @@ root.Core={ mod:mod, SHARP:SHARP, FLAT:FLAT, LET:LET, SCALES:SCALES, INTERVALOS:
   parseNoteName:parseNoteName, spell:spell, spellIv:spellIv, bestRoot:bestRoot, scaleNotes:scaleNotes, pcName:pcName, midiOct:midiOct, midiFreq:midiFreq, freqMidi:freqMidi,
   harmonicField:harmonicField, keySignature:keySignature, harpPosition:harpPosition, positionRoot:positionRoot,
   makeDiatonic:makeDiatonic, makeChromatic:makeChromatic, tok:tok, findNote:findNote, candidates:candidates, assign:assign,
-  parseToken:parseToken, parseTab:parseTab, tabSequence:tabSequence, transposeTab:transposeTab, bestOctave:bestOctave, notasParse:notasParse, notasToTab:notasToTab, notasSugereGaita:notasSugereGaita, isNotas:isNotas,
+  parseToken:parseToken, parseTab:parseTab, tabSequence:tabSequence, transposeTab:transposeTab, bestOctave:bestOctave, notasParse:notasParse, notasToTab:notasToTab, notasSugereGaita:notasSugereGaita, isNotas:isNotas, mxParse:mxParse, mxToNotas:mxToNotas,
   parseChord:parseChord, extractChords:extractChords, detectKeyFromChords:detectKeyFromChords, detectKeyFromNotes:detectKeyFromNotes, transposeChordText:transposeChordText, yin:yin };
 })(typeof window!=='undefined' ? window : globalThis);
 
@@ -4912,7 +4964,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 61 (24/11/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 62 (01/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -5044,6 +5096,28 @@ function songPdfInput(song, msgId){
   return el('label',{class:'btn filebtn',title:'Lê um PDF de tab no estilo do Tomlin e escreve a tab nesta música'},['Converter PDF', inp]);
 }
 
+/* 01/12: lê .musicxml/.xml direto e .mxl (zip) com DecompressionStream */
+function mxReadFile(fl){
+  return fl.arrayBuffer().then(function(buf){
+    var u=new Uint8Array(buf);
+    if(!(u[0]===0x50 && u[1]===0x4b)) return new TextDecoder('utf-8').decode(u);
+    var dv=new DataView(buf), eocd=-1;
+    for(var i=u.length-22;i>=Math.max(0,u.length-70000);i--){ if(dv.getUint32(i,true)===0x06054b50){ eocd=i; break; } }
+    if(eocd<0) throw new Error('arquivo .mxl corrompido');
+    var n=dv.getUint16(eocd+10,true), off=dv.getUint32(eocd+16,true), ents=[], dec=new TextDecoder('utf-8');
+    for(var k=0;k<n;k++){ if(dv.getUint32(off,true)!==0x02014b50) break;
+      var meth=dv.getUint16(off+10,true), csz=dv.getUint32(off+20,true), nl=dv.getUint16(off+28,true), xl=dv.getUint16(off+30,true), cl=dv.getUint16(off+32,true), lho=dv.getUint32(off+42,true);
+      ents.push({ name:dec.decode(u.subarray(off+46,off+46+nl)), meth:meth, csz:csz, lho:lho }); off+=46+nl+xl+cl; }
+    var pick=function(e){ var lo=e.lho, st=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true), data=u.subarray(st,st+e.csz);
+      if(e.meth===0) return Promise.resolve(dec.decode(data));
+      if(e.meth!==8 || typeof DecompressionStream==='undefined') return Promise.reject(new Error('este navegador não abre .mxl — exporte como .musicxml'));
+      return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); };
+    var cont=ents.filter(function(e){ return /META-INF\/container\.xml$/i.test(e.name); })[0];
+    var first=function(){ var e=ents.filter(function(x){ return /\.(musicxml|xml)$/i.test(x.name) && !/^META-INF\//i.test(x.name); })[0]; if(!e) throw new Error('não achei a partitura dentro do .mxl'); return pick(e); };
+    if(!cont) return first();
+    return pick(cont).then(function(cx){ var m=/full-path="([^"]+)"/.exec(cx); var e=m && ents.filter(function(x){ return x.name===m[1]; })[0]; return e ? pick(e) : first(); });
+  });
+}
 /* 24/11: conversor notas → tab, dentro da música */
 function notasPanel(song){
   if(!S.nt) S.nt={ text:'', oct:'auto', over:false };
@@ -5267,6 +5341,32 @@ function viewMusicasMain(song){
     /* 24/11: um passo só — o mesmo campo aceita tab ou nomes de notas (Dó Ré Mi / C D E); notas viram tab na hora */
     if(!S.nt) S.nt={ text:'', oct:'auto', over:false };
     var usaNotas = !!(song.notasSrc && song.text===song.notasTab), fmt = S.edFmt||'auto';
+    /* 01/12: importar partitura (MusicXML de flauta ou sax) — vira notas no mesmo campo, com transposição do instrumento */
+    var mxBox=el('div',{class:'mx-box',hidden:true}), mxFile=el('input',{type:'file',accept:'.musicxml,.xml,.mxl,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml',hidden:true,onchange:function(){ var fl=mxFile.files&&mxFile.files[0]; mxFile.value=''; if(fl) mxLoad(fl); }});
+    var mxRow=el('div',{class:'row mx-row'},[el('button',{class:'btn',type:'button',text:'Importar partitura (MusicXML)',title:'Flauta ou sax: exporte do MuseScore em MusicXML',onclick:function(){ mxFile.click(); }}), mxFile, el('span',{class:'small dim',text:'flauta ou sax · .musicxml ou .mxl'})]);
+    var mxLoad=function(fl){
+      mxBox.hidden=false; fill(mxBox,[el('div',{class:'mtxt dim',text:'Lendo a partitura…'})]);
+      mxReadFile(fl).then(function(xml){
+        var sc=C.mxParse(xml); if(!sc.parts.length) throw new Error('não achei notas na partitura');
+        var pi=0;
+        var paint=function(){
+          var p=sc.parts[pi], sh=p.tr ? p.tr.ch+12*p.tr.oc : 0;
+          var prevTxt=C.mxToNotas(p, sh);
+          fill(mxBox,[
+            el('div',{class:'row between'},[el('b',{text:'Partitura'+(sc.title?': '+sc.title:'')}), el('button',{class:'btn sm ghost',type:'button',text:'Cancelar',onclick:function(){ mxBox.hidden=true; }})]),
+            sc.parts.length>1 ? el('label',{class:'fld'},[el('span',{text:'Parte'}), select(sc.parts.map(function(x,i){ return [String(i), x.name+' ('+x.notes+' notas)']; }), String(pi), function(v){ pi=parseInt(v,10); paint(); })]) : el('p',{class:'small dim',text:'Parte: '+p.name+' · '+p.notes+' notas'}),
+            el('p',{class:'small dim',text:(p.tempo?'Andamento '+p.tempo+' bpm · ':'')+p.measures.length+' compassos. A tab sai na gaita escolhida acima; o app sugere a melhor gaita se precisar.'}),
+            el('pre',{class:'mx-prev',text:prevTxt.split('\n').slice(0,3).join('\n')+(prevTxt.split('\n').length>3?'\n…':'')}),
+            el('div',{class:'row'},[el('button',{class:'btn pri',type:'button',text:'Usar esta partitura',onclick:function(){
+              ta.value=prevTxt; fmt='notas'; S.edFmt='auto'; save();
+              if(!String(song.title||'').trim() || /^sem t[íi]tulo$/i.test(song.title)){ if(sc.title){ song.title=sc.title; var ti=document.getElementById('songTitle'); if(ti) ti.value=sc.title; } }
+              if(p.tempo>=30 && p.tempo<=240){ song.bpm=p.tempo; var bi=document.getElementById('songBpm'); if(bi) bi.value=p.tempo; }
+              mxBox.hidden=true; aplica(); touch(); paintPrev(); growArea(ta); toast('Partitura convertida para a '+harpLc(song.harp)+'.'); }})])
+          ]);
+        };
+        paint();
+      }).catch(function(e){ fill(mxBox,[el('div',{class:'mtxt bad',text:'Não consegui ler: '+(e&&e.message||e)+'. Exporte do MuseScore em MusicXML (.musicxml ou .mxl).'}), el('button',{class:'btn sm ghost',type:'button',text:'Fechar',onclick:function(){ mxBox.hidden=true; }})]); });
+    };
     var fmtBox=el('div',{class:'segm three ed-fmt',role:'group','aria-label':'O que você está colando'}), stat=el('div',{class:'mtxt'}), sug=el('div',{class:'row nt-sug'}), lastR=null;
     var aplica=function(){ var raw=ta.value, ef = fmt==='auto' ? (C.isNotas(raw)?'notas':'tab') : fmt;
       stat.textContent=''; stat.className='mtxt'; sug.textContent=''; lastR=null;
@@ -5300,7 +5400,7 @@ function viewMusicasMain(song){
           field('Gaita', harpSelect(song.harp,function(h){ song.harp=h; if(song.notasSrc) aplica(); touch(); paintPrev(); },'songHarp')),
           field('Tom da música', select(keyOptions(true), song.key?song.key.pc+':'+song.key.mode:'', function(v){ song.key=v?{pc:parseInt(v,10),mode:v.split(':')[1]}:null; touch(); paintPrev(); },'songKey')),
           field('BPM', el('input',{type:'number',id:'songBpm',inputmode:'numeric',min:30,max:240,value:song.bpm||80,onchange:function(e){ song.bpm=Math.max(30,Math.min(240,parseInt(e.target.value,10)||80)); touch(); }})) ]),
-        field('Tablatura ou notas', el('div',{},[fmtBox, ta, stat, notasOpts, sug])) ]),
+        field('Tablatura ou notas', el('div',{},[mxRow, mxBox, fmtBox, ta, stat, notasOpts, sug])) ]),
       dupBox, prev,
       el('div',{class:'row between'},[el('button',{class:'btn pri',type:'button',text:'Concluir',onclick:done}),del]) ]));
     aplica(); paintPrev(); paintDup();
@@ -5626,7 +5726,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=61;
+var APP_VER=62;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
