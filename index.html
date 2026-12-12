@@ -856,7 +856,20 @@ button.hj-song-h{cursor:pointer;text-decoration:underline;text-underline-offset:
 .hj-sub{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--olv)}
 .hj-sub h3{font-size:16px}
 /* Mapa › Posições e graus */
-.map-seg{margin-bottom:12px;max-width:420px}
+.map-seg{margin-bottom:12px;max-width:560px}
+.oit-sec{border-left:4px solid #c9962e;background:color-mix(in srgb,#c9962e 8%,transparent)}
+.oit-harp{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:10px 0 6px;max-width:560px}
+.oit-cell{border:1px solid var(--olv);border-radius:8px;padding:6px 0;text-align:center;display:flex;flex-direction:column;gap:2px;min-height:44px}
+.oit-cell b{font-size:15px}.oit-cell small{font-size:10.5px;opacity:.85}
+.oit-cell.ponta.sopro{background:color-mix(in srgb,#3b82f6 30%,transparent);border-color:#3b82f6}
+.oit-cell.ponta.aspira{background:color-mix(in srgb,#ef4444 26%,transparent);border-color:#ef4444}
+.oit-cell.lingua{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--on-sv) 18%,transparent) 0 6px,transparent 6px 12px)}
+.oit-expl{font-weight:600;margin:4px 0 12px}
+.oit-ex{margin:14px 0;padding-top:8px;border-top:1px solid var(--olv)}
+.oit-ex.on h3{color:#c9962e}
+.oit-chips{flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.oit-chip{border:1px solid var(--olv);background:none;border-radius:999px;padding:4px 10px;font:inherit;font-family:var(--mono,monospace);font-size:12.5px;color:var(--on-s,inherit);cursor:pointer}
+.oit-chip[aria-pressed="true"]{background:color-mix(in srgb,#c9962e 25%,transparent);border-color:#c9962e;font-weight:700}
 .pos-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
 .pos-chips .chip.rare{opacity:.6}
 .pos-tbl td{vertical-align:middle}
@@ -1696,6 +1709,31 @@ function practiceBox(seq, ctx, harp, onStep, opts){
 }
 
 /* ---------- tela: Gaita (mapa + afinador) ---------- */
+/* ---------- 12/12: Mapa › Oitavas em tongue block (material do Luciano) ---------- */
+var OIT_EX=[
+  { n:1, nome:'Primeira oitava', pares:[[1,4,'+'],[1,4,'-'],[2,5,'+'],[3,6,'+'],[3,7,'-']] },
+  { n:2, nome:'Escala natural', pares:[[4,7,'+'],[4,8,'-'],[5,8,'+'],[5,9,'-'],[6,9,'+'],[6,10,'-'],[7,10,'+']] }
+];
+OIT_EX.push({ n:3, nome:'Primeira e segunda oitava', pares:OIT_EX[0].pares.concat(OIT_EX[1].pares) });
+function oitTab(pares){ return pares.map(function(p){ return p[2]+p[0]+'='+p[2]+p[1]; }).join(' '); }
+function viewOitavas(){
+  var harp=harpObj(S.harp), ctx=harpCtx(S.harp), sel=S.oitSel||[0,0];
+  var ex=OIT_EX[sel[0]]||OIT_EX[0], pr=ex.pares[sel[1]]||ex.pares[0];
+  var cells=[]; for(var h=1;h<=10;h++){ var ponta=(h===pr[0]||h===pr[1]), meio=(h>pr[0]&&h<pr[1]);
+    cells.push(el('div',{class:'oit-cell'+(ponta?' ponta '+(pr[2]==='+'?'sopro':'aspira'):meio?' lingua':'')},[el('b',{text:String(h)}), el('small',{text:ponta?(pr[2]==='+'?'sopra':'aspira'):meio?'língua':''})])); }
+  var expl='Boca do furo '+pr[0]+' ao '+pr[1]+' ('+(pr[1]-pr[0]+1)+' furos), a língua tapa '+(pr[1]-pr[0]-1===1?'o furo ':'os furos ')+(function(){ var a=[]; for(var i=pr[0]+1;i<pr[1];i++) a.push(i); return a.join(', '); })()+': soam só o '+pr[2]+pr[0]+' e o '+pr[2]+pr[1]+', a mesma nota em oitava.';
+  return [ el('section',{class:'sec oit-sec'},[
+    el('div',{class:'hj-h'},[el('h2',{text:'★ Oitavas em tongue block'}), el('span',{class:'dim small',text:'material do Luciano · '+harpName(S.harp)})]),
+    el('p',{text:'A boca cobre do furo da esquerda até o da direita, e a língua tapa os do meio. Soam só as duas pontas: a mesma nota, uma oitava acima da outra. Nos aspirados com 3 furos tapados, a boca abre mais.'}),
+    el('div',{class:'oit-harp',role:'img','aria-label':expl}, cells),
+    el('p',{class:'oit-expl',text:expl}),
+    el('div',{},OIT_EX.map(function(e,ei){
+      return el('div',{class:'oit-ex'+(ei===sel[0]?' on':'')},[
+        el('h3',{text:'Exercício '+e.n+' · '+e.nome}),
+        el('div',{class:'row oit-chips'},e.pares.map(function(p,pi){ return el('button',{type:'button',class:'oit-chip','aria-pressed':(ei===sel[0]&&pi===sel[1])?'true':'false',text:p[2]+p[0]+' ('+(function(){ var a=[]; for(var i=p[0]+1;i<p[1];i++) a.push(i); return a.join(';'); })()+') '+p[2]+p[1],onclick:function(){ S.oitSel=[ei,pi]; save(); render(true); }}); })),
+        tabElement(C.parseTab(oitTab(e.pares),harp),ctx) ]); })),
+    el('p',{class:'dim small',text:'Toque num par para ver na gaita quais furos a boca cobre e quais a língua tapa. Na tab, +1=+4 quer dizer os dois furos juntos, em oitava. Suba e desça devagar: as duas notas limpas antes de velocidade.'}) ]) ];
+}
 /* ---------- Mapa › Posições e graus: as 12 notas de cada posição e onde ficam na gaita ---------- */
 var POS_GRAUS=[['1',0,1],['b2',1,2],['2',2,2],['b3',3,3],['3',4,3],['4',5,4],['b5',6,5],['5',7,5],['b6',8,6],['6',9,6],['b7',10,7],['7',11,7]];
 var POS_INFO={1:['Jônio (maior)','melodias, hinos, folk'],2:['Mixolídio','blues e rock (cross harp)'],3:['Dórico','menor com sabor de blues'],4:['Eólio (menor natural)','menor'],5:['Frígio','menor escuro'],6:['Lócrio','raro, instável'],12:['Lídio','maior com a 4ª aumentada']};
@@ -1734,8 +1772,9 @@ function viewPosicoes(){
 }
 function noteRank(n){ return n.kind==='nat'?0:n.kind==='bend'?1:2; }
 function viewGaita(){
-  var seg=S.harp.type==='diat' ? el('div',{class:'segm map-seg',role:'group','aria-label':'Mapa'},[['mapa','Mapa de notas'],['pos','Posições e graus']].map(function(o){ return el('button',{type:'button','aria-pressed':(S.mapSeg||'mapa')===o[0]?'true':'false',text:o[1],onclick:function(){ S.mapSeg=o[0]; save(); render(true); }}); })) : null;
+  var seg=S.harp.type==='diat' ? el('div',{class:'segm map-seg',role:'group','aria-label':'Mapa'},[['oit','★ Oitavas'],['mapa','Mapa de notas'],['pos','Posições e graus']].map(function(o){ return el('button',{type:'button','aria-pressed':(S.mapSeg||'mapa')===o[0]?'true':'false',text:o[1],onclick:function(){ S.mapSeg=o[0]; save(); render(true); }}); })) : null;
   if(seg && S.mapSeg==='pos'){ return [seg].concat(viewPosicoes()); }
+  if(seg && S.mapSeg==='oit'){ return [seg].concat(viewOitavas()); }
   var harp=harpObj(S.harp), ctx=harpCtx(S.harp), info=el('div',{class:'info dim',text:'Toque numa nota do mapa para ouvir e ver os detalhes.'});
   var hv=harpView(harp,{ctx:ctx,over:S.showOver,onTap:function(n){ info.textContent=describe(n,ctx); info.className='info'; }});
   liveCells(hv);
@@ -4972,7 +5011,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 63 (01/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 64 (12/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -5734,7 +5773,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=63;
+var APP_VER=64;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
