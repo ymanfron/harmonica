@@ -1717,23 +1717,39 @@ var OIT_EX=[
 ];
 OIT_EX.push({ n:3, nome:'Primeira e segunda oitava', pares:OIT_EX[0].pares.concat(OIT_EX[1].pares) });
 function oitTab(pares){ return pares.map(function(p){ return p[2]+p[0]+'='+p[2]+p[1]; }).join(' '); }
+function oitMeio(p,sep){ var a=[]; for(var i=p[0]+1;i<p[1];i++) a.push(i); return a.join(sep); }
+function oitExpl(pr){ var m=pr[1]-pr[0]-1; return 'Boca do furo '+pr[0]+' ao '+pr[1]+' ('+(pr[1]-pr[0]+1)+' furos), a língua tapa '+(m===1?'o furo ':'os furos ')+oitMeio(pr,', ')+': soam só o '+pr[2]+pr[0]+' e o '+pr[2]+pr[1]+', a mesma nota em oitava.'; }
 function viewOitavas(){
   var harp=harpObj(S.harp), ctx=harpCtx(S.harp), sel=S.oitSel||[0,0];
   var ex=OIT_EX[sel[0]]||OIT_EX[0], pr=ex.pares[sel[1]]||ex.pares[0];
-  var cells=[]; for(var h=1;h<=10;h++){ var ponta=(h===pr[0]||h===pr[1]), meio=(h>pr[0]&&h<pr[1]);
-    cells.push(el('div',{class:'oit-cell'+(ponta?' ponta '+(pr[2]==='+'?'sopro':'aspira'):meio?' lingua':'')},[el('b',{text:String(h)}), el('small',{text:ponta?(pr[2]==='+'?'sopra':'aspira'):meio?'língua':''})])); }
-  var expl='Boca do furo '+pr[0]+' ao '+pr[1]+' ('+(pr[1]-pr[0]+1)+' furos), a língua tapa '+(pr[1]-pr[0]-1===1?'o furo ':'os furos ')+(function(){ var a=[]; for(var i=pr[0]+1;i<pr[1];i++) a.push(i); return a.join(', '); })()+': soam só o '+pr[2]+pr[0]+' e o '+pr[2]+pr[1]+', a mesma nota em oitava.';
+  var cells=[]; for(var h=1;h<=10;h++) cells.push(el('div',{class:'oit-cell'},[el('b',{text:String(h)}), el('small')]));
+  var harpEl=el('div',{class:'oit-harp',role:'img'}, cells), explEl=el('p',{class:'oit-expl'});
+  function show(p){
+    cells.forEach(function(c,k){ var h=k+1, ponta=(h===p[0]||h===p[1]), meio=(h>p[0]&&h<p[1]);
+      c.className='oit-cell'+(ponta?' ponta '+(p[2]==='+'?'sopro':'aspira'):meio?' lingua':'');
+      c.lastChild.textContent=ponta?(p[2]==='+'?'sopra':'aspira'):meio?'língua':''; });
+    var t=oitExpl(p); explEl.textContent=t; harpEl.setAttribute('aria-label',t);
+  }
+  show(pr);
   return [ el('section',{class:'sec oit-sec'},[
     el('div',{class:'hj-h'},[el('h2',{text:'★ Oitavas em tongue block'}), el('span',{class:'dim small',text:'material do Luciano · '+harpName(S.harp)})]),
     el('p',{text:'A boca cobre do furo da esquerda até o da direita, e a língua tapa os do meio. Soam só as duas pontas: a mesma nota, uma oitava acima da outra. Nos aspirados com 3 furos tapados, a boca abre mais.'}),
-    el('div',{class:'oit-harp',role:'img','aria-label':expl}, cells),
-    el('p',{class:'oit-expl',text:expl}),
+    harpEl, explEl,
     el('div',{},OIT_EX.map(function(e,ei){
+      var parsed=C.parseTab(oitTab(e.pares),harp), seq=C.tabSequence(parsed), te=tabElement(parsed,ctx), open=S.oitMic===ei, playing=false;
+      var hl=function(i){ Object.keys(te.els).forEach(function(k){ te.els[k].classList.remove('cur'); });
+        if(i>=0 && seq[i]){ var b=te.els[seq[i].line+':'+seq[i].item]; if(b) b.classList.add('cur'); if(e.pares[i]) show(e.pares[i]); } };
+      var bPlay=el('button',{class:'btn sm',type:'button',text:'▶ Ouvir',onclick:function(){
+        if(playing){ stopPlay(); playing=false; bPlay.textContent='▶ Ouvir'; hl(-1); return; }
+        playing=true; bPlay.textContent='■ Parar'; playSeq(seq, S.oitBpm||60, hl, function(){ playing=false; bPlay.textContent='▶ Ouvir'; hl(-1); }); }});
       return el('div',{class:'oit-ex'+(ei===sel[0]?' on':'')},[
         el('h3',{text:'Exercício '+e.n+' · '+e.nome}),
-        el('div',{class:'row oit-chips'},e.pares.map(function(p,pi){ return el('button',{type:'button',class:'oit-chip','aria-pressed':(ei===sel[0]&&pi===sel[1])?'true':'false',text:p[2]+p[0]+' ('+(function(){ var a=[]; for(var i=p[0]+1;i<p[1];i++) a.push(i); return a.join(';'); })()+') '+p[2]+p[1],onclick:function(){ S.oitSel=[ei,pi]; save(); render(true); }}); })),
-        tabElement(C.parseTab(oitTab(e.pares),harp),ctx) ]); })),
-    el('p',{class:'dim small',text:'Toque num par para ver na gaita quais furos a boca cobre e quais a língua tapa. Na tab, +1=+4 quer dizer os dois furos juntos, em oitava. Suba e desça devagar: as duas notas limpas antes de velocidade.'}) ]) ];
+        el('div',{class:'row oit-chips'},e.pares.map(function(p,pi){ return el('button',{type:'button',class:'oit-chip','aria-pressed':(ei===sel[0]&&pi===sel[1])?'true':'false',text:p[2]+p[0]+' ('+oitMeio(p,';')+') '+p[2]+p[1],onclick:function(){ S.oitSel=[ei,pi]; save(); render(true); }}); })),
+        el('div',{class:'sheet'},[te]),
+        el('div',{class:'row'},[ bPlay,
+          el('button',{class:'btn sm'+(open?' tonal':''),type:'button',text:open?'Fechar o microfone':'Praticar com microfone',onclick:function(){ S.oitMic=open?null:ei; if(!open) S.oitSel=[ei,0]; save(); stopPlay(); render(true); }}) ]),
+        open ? practiceBox(seq, ctx, harp, function(run,i){ hl(i); }) : null ]); })),
+    el('p',{class:'dim small',text:'Toque num par para ver na gaita quais furos a boca cobre e quais a língua tapa. Na prática com microfone, o app avança quando uma das duas notas do par soa afinada, e o desenho da gaita acompanha o par da vez. O microfone ouve a nota mais forte, então ele confere a afinação, mas não diz se a oitava saiu limpa: para isso, vale gravar e ouvir. Suba e desça devagar, com as duas notas limpas antes de ganhar velocidade.'}) ]) ];
 }
 /* ---------- Mapa › Posições e graus: as 12 notas de cada posição e onde ficam na gaita ---------- */
 var POS_GRAUS=[['1',0,1],['b2',1,2],['2',2,2],['b3',3,3],['3',4,3],['4',5,4],['b5',6,5],['5',7,5],['b6',8,6],['6',9,6],['b7',10,7],['7',11,7]];
@@ -5012,7 +5028,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 65 (12/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 66 (12/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -5774,7 +5790,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=65;
+var APP_VER=66;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
