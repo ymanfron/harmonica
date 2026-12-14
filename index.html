@@ -406,6 +406,10 @@ input[type=checkbox]{accent-color:var(--p);width:18px;height:18px}
 .gr-row.cnt .gc{background:none;height:16px;font-family:var(--f-mono);font-size:10.5px;box-shadow:none;justify-items:start;padding-left:2px}
 .gr-row.cnt .gc.beat{color:var(--on-s);font-weight:700}
 .gc.A{background:var(--p)}
+.gr-row.mk .gc{height:20px}
+.gc.x{background:none;box-shadow:inset 0 0 0 1px var(--p);color:var(--p);font-family:var(--f-mono);font-size:12px;font-weight:600;display:grid;place-items:center}
+.gc.x.X{background:var(--pc);color:var(--on-pc);font-weight:800}
+.gr-li .gc.x{width:16px;height:16px}
 .gc.G{background:var(--on-s)}
 .gc.f::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--p)}
 .gr-row.hd .gc{background:none;height:20px;box-shadow:none;font-family:var(--f-mono);color:var(--on-s)}
@@ -3463,6 +3467,13 @@ function cjHit(ch, when, vol){
   else if(ch==='A'){ noise('bandpass',2300,0.9,0.62,0.11); noise('highpass',5200,0.5,0.22,0.07); osc('triangle',330,220,0.26,0.07); }
   else { noise('bandpass',3300,1.2,0.15,0.035); }
 }
+/* marcação (chimbal na borda ou prato): x normal, X acentuado */
+function cjMark(ch, when){
+  if(ch!=='x' && ch!=='X') return;
+  var a=AC(), s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain(), k=ch==='X'?0.42:0.2, d=ch==='X'?0.09:0.045;
+  s.buffer=cjNoiseBuf(); f.type='highpass'; f.frequency.value=7000; f.Q.value=0.6;
+  g.gain.setValueAtTime(k,when); g.gain.exponentialRampToValueAtTime(0.0008,when+d); s.connect(f); f.connect(g); g.connect(a.destination); s.start(when); s.stop(when+d+0.02);
+}
 /* toca a levada em loop, com contagem de entrada */
 var Groove={ on:false, timer:0, cur:null, i:0, next:0,
   start:function(spec){ this.stop(); if(Metro.on) Metro.stop(); stopPlay();
@@ -3473,7 +3484,7 @@ var Groove={ on:false, timer:0, cur:null, i:0, next:0,
     while(this.next<a.currentTime+0.12){
       var steps=s.steps(), div=s.div(), per=s.beats()*div, i=this.i, t=this.next;
       if(i<0){ var k=i+per; if(k%div===0) Metro.click(t,k===0?2:1); }
-      else { var j=i%Math.max(1,steps.length); if(s.click() && j%div===0) Metro.click(t,j%per===0?1:0); cjHit(steps[j],t,1);
+      else { var j=i%Math.max(1,steps.length); if(s.click() && j%div===0) Metro.click(t,j%per===0?1:0); cjHit(steps[j],t,1); if(s.marks){ var mk=s.marks(); if(mk) cjMark(mk.charAt(j),t); }
         (function(j,t){ setTimeout(function(){ if(self.cur===s && s.onStep) s.onStep(j); }, Math.max(0,(t-a.currentTime)*1000)); })(j,t); }
       this.next+=60/s.bpm()/div; this.i++;
     } }
@@ -3488,16 +3499,17 @@ function cjCount(i, div){ var r=i%div; if(r===0) return String(Math.floor(i/div)
   if(div%4===0){ return r===div/4?'i':r===div/2?'e':r===3*div/4?'a':'·'; }
   if(div===2) return 'e'; if(div===3) return 'o'; if(div===6) return r>=3?'o':'·'; return '·'; }
 function gradeEl(g, opt){
-  opt=opt||{}; var beats=g.beats||4, div=g.div||4, n=beats*div, bars=cjBars(g), hs=g.h?String(g.h).split('|'):null, cols=[], tag=opt.edit?'button':'i';
+  opt=opt||{}; var beats=g.beats||4, div=g.div||4, n=beats*div, bars=cjBars(g), hs=g.h?String(g.h).split('|'):null, cs=(g.c && /[xX]/.test(g.c)) || opt.hands ? String(g.c||'').split('|') : null, cols=[], tag=opt.edit?'button':'i';
   var wrap=el('div',{class:'grade'+(opt.edit?' edit':'')+(n<=8?' short':'')+(n>16?' dense':'')});
   bars.forEach(function(bar,bi){
     var box=el('div',{class:'gr-bar'}); box.style.setProperty('--n',n);
     var lane=function(cls,label,title){ var r=el('div',{class:'gr-row '+cls},[el('span',{class:'gr-l',text:label,title:title})]); box.appendChild(r); return r; };
-    var rc=lane('cnt','',null), ra=lane('hi','A','agudo'), rg=lane('lo','G','grave'), rh=(hs||opt.hands)?lane('hd','mão','mão'):null;
+    var rc=lane('cnt','',null), rx=cs?lane('mk','x','marcação: chimbal na borda ou prato'):null, ra=lane('hi','A','agudo'), rg=lane('lo','G','grave'), rh=(hs||opt.hands)?lane('hd','mão','mão'):null;
     for(var i=0;i<n;i++){ (function(i){
       var ch=bar.charAt(i)||'.', hd=hs&&hs[bi]?hs[bi].charAt(i):'.', beat=i%div===0?' beat':'', col=[];
       var mk=function(row,cls,txt,lane,lab){ var at={class:'gc'+beat+(cls?' '+cls:''),text:txt}; if(opt.edit){ at.type='button'; at['aria-label']=lab+', casa '+(i+1); at.onclick=function(){ opt.edit(bi,i,lane); }; } var c=el(tag,at); row.appendChild(c); col.push(c); };
       var c0=el('i',{class:'gc'+beat,text:cjCount(i,div)}); rc.appendChild(c0); col.push(c0);
+      if(rx){ var cx=cs[bi]?cs[bi].charAt(i):'.'; mk(rx, cx==='x'||cx==='X'?'x'+(cx==='X'?' X':''):'', cx==='X'?'X':cx==='x'?'x':'', 'mk', cx==='X'?'marcação acentuada':cx==='x'?'marcação':'sem marcação'); }
       mk(ra, ch==='A'?'A':ch==='f'?'f':'', '', 'hi', ch==='A'?'agudo':ch==='f'?'fantasma':'vazio');
       mk(rg, ch==='G'?'G':ch==='B'?'G B':ch==='g'?'f':'', ch==='B'?'>':'', 'lo', ch==='G'?'grave':ch==='B'?'grave acentuado':ch==='g'?'fantasma grave':'vazio');
       if(rh) mk(rh, (hd==='D'||hd==='E')?'H':'', (hd==='D'||hd==='E')?hd:'', 'hd', hd==='D'?'mão direita':hd==='E'?'mão esquerda':'sem mão');
@@ -3507,8 +3519,8 @@ function gradeEl(g, opt){
   wrap.setNow=function(k){ if(now>=0 && cols[now]) cols[now].forEach(function(c){ c.classList.remove('now'); }); now=k; if(k>=0 && cols[k]) cols[k].forEach(function(c){ c.classList.add('now'); }); };
   return wrap;
 }
-function cjLegend(hands, full){ var it=function(cls,txt){ return el('span',{class:'gr-li'},[cls?el('i',{class:'gc '+cls,text:cls==='G B'?'>':''}):null,txt]); };
-  return el('p',{class:'gr-leg small dim'},[it('A','agudo, na borda de cima'),it('G','grave, no meio da tampa'),it('f','toque fantasma, só a ponta dos dedos'),full?it('G B','grave com acento'):null,hands?it('','D mão direita, E mão esquerda'):null]); }
+function cjLegend(hands, full, marks){ var it=function(cls,txt){ return el('span',{class:'gr-li'},[cls?el('i',{class:'gc '+cls,text:cls==='G B'?'>':cls==='x'?'x':''}):null,txt]); };
+  return el('p',{class:'gr-leg small dim'},[marks?it('x','marcação junto com a nota: chimbal na borda ou prato (X acentuada)'):null,it('A','agudo, na borda de cima'),it('G','grave, no meio da tampa'),it('f','toque fantasma, só a ponta dos dedos'),full?it('G B','grave com acento'):null,hands?it('','D mão direita, E mão esquerda'):null]); }
 /* caixa com a grade, andamento, clique e botão de tocar. opt: title, bpm, get (grade atual), edit, hands, onBpm */
 function grooveBox(g, opt){
   opt=opt||{}; var get=opt.get||function(){ return g; }, bpm=opt.bpm||g.bpm||80, host=el('div',{class:'gr-host'}), grid=null, playing=false;
@@ -3519,7 +3531,7 @@ function grooveBox(g, opt){
   play.addEventListener('click',function(){
     if(playing){ Groove.stop(); return; }
     playing=true; play.textContent='■ Parar';
-    Groove.start({ steps:function(){ return cjBars(get()).join(''); }, beats:function(){ return get().beats||4; }, div:function(){ return get().div||4; }, bpm:function(){ return bpm; }, click:function(){ return S.cjClick!==false; },
+    Groove.start({ steps:function(){ return cjBars(get()).join(''); }, marks:function(){ var c=get().c; return c?String(c).split('|').join(''):''; }, beats:function(){ return get().beats||4; }, div:function(){ return get().div||4; }, bpm:function(){ return bpm; }, click:function(){ return S.cjClick!==false; },
       onStep:function(i){ if(grid) grid.setNow(i); }, onStop:function(){ playing=false; play.textContent='▶ Tocar'; if(grid) grid.setNow(-1); } }); });
   cleanup.push(function(){ if(playing) Groove.stop(); });
   var ck=el('input',{type:'checkbox',checked:S.cjClick!==false,onchange:function(e){ S.cjClick=e.target.checked; save(); }});
@@ -3532,7 +3544,7 @@ function grooveBox(g, opt){
     host ]);
   box.repaint=paint; return box;
 }
-WID.grade=function(a){ return grooveBox({ p:a.p, beats:a.beats||4, div:a.div||4, h:a.h },{ title:a.n, bpm:a.bpm||80 }); };
+WID.grade=function(a){ return grooveBox({ p:a.p, beats:a.beats||4, div:a.div||4, h:a.h, c:a.c },{ title:a.n, bpm:a.bpm||80 }); };
 WID.gradeLegenda=function(){ return cjLegend(true); };
 WID.abrirCjExercicios=function(){ return el('div',{class:'row'},[el('button',{class:'btn',type:'button',text:'Abrir os exercícios de cajon',onclick:function(){ S.cjTab='exercicios'; S.cjSel=null; go('cajon'); }})]); };
 WID.abrirCjMusicas=function(){ return el('div',{class:'row'},[el('button',{class:'btn',type:'button',text:'Abrir as músicas de cajon',onclick:function(){ S.cjTab='musicas'; go('cajon'); }})]); };
@@ -3673,7 +3685,7 @@ function cjPatHas(o){ return /[GBgAf]/.test(String((o&&o.p)||'')); }
 function cjRhPats(it){ var vs=Array.isArray(it.vs)?it.vs:[]; return [{ o:it, n:it.pn||(vs.length?'Ritmo base':'Levada'), base:true }].concat(vs.map(function(v){ return { o:v, n:v.n||'Variação' }; })); }
 function cjRhHas(it){ return cjRhPats(it).some(function(x){ return cjPatHas(x.o); }); }
 function cjRhGrid(o){ var beats=o.beats||2, div=o.div||4, has=!!String(o.p||''), bars=has?Math.max(1,String(o.p).split('|').length):2, n=beats*div;
-  return { p:cjFit(o.p,n,bars), h:cjFit(o.h,n,bars), beats:beats, div:div }; }
+  return { p:cjFit(o.p,n,bars), h:cjFit(o.h,n,bars), c:cjFit(o.c,n,bars), beats:beats, div:div }; }
 function cjRhRow(it){
   var si=Math.max(0,CJ_ST_EX.indexOf(it.st)), np=cjRhPats(it).filter(function(x){ return cjPatHas(x.o); }).length;
   var info=np ? (np===1?'1 levada':np+' levadas')+(it.bpm?' · '+it.bpm+' bpm':'') : (/^m[óo]dulo/i.test(it.m||'')?'levada por anotar':'');
@@ -3685,21 +3697,21 @@ function cjRhRow(it){
 /* editor de uma levada (a principal ou uma variação) */
 function cjPatEditor(it, x, idx){
   var o=x.o, g=cjRhGrid(o), box;
-  var store=function(){ o.p=g.p; o.h=/[DE]/.test(g.h)?g.h:''; o.beats=g.beats; o.div=g.div; cjTouch(it); };
-  var edit=function(bi,i,lane){ var key=lane==='hd'?'h':'p', bars=g[key].split('|'), s=bars[bi].split(''), c=s[i];
-    if(lane==='hi') s[i]=(c==='A')?'f':(c==='f')?'.':'A'; else if(lane==='lo') s[i]=(c==='G')?'B':(c==='B')?'g':(c==='g')?'.':'G'; else s[i]=(c==='D')?'E':(c==='E')?'.':'D';
-    bars[bi]=s.join(''); g[key]=bars.join('|'); store(); if(lane!=='hd' && s[i]!=='.' && !Groove.on) cjHit(s[i],AC().currentTime+0.01,1); box.repaint(); };
+  var store=function(){ o.p=g.p; o.h=/[DE]/.test(g.h)?g.h:''; o.c=/[xX]/.test(g.c)?g.c:''; o.beats=g.beats; o.div=g.div; cjTouch(it); };
+  var edit=function(bi,i,lane){ var key=lane==='hd'?'h':lane==='mk'?'c':'p', bars=g[key].split('|'), s=bars[bi].split(''), c=s[i];
+    if(lane==='mk') s[i]=(c==='x')?'X':(c==='X')?'.':'x'; else if(lane==='hi') s[i]=(c==='A')?'f':(c==='f')?'.':'A'; else if(lane==='lo') s[i]=(c==='G')?'B':(c==='B')?'g':(c==='g')?'.':'G'; else s[i]=(c==='D')?'E':(c==='E')?'.':'D';
+    bars[bi]=s.join(''); g[key]=bars.join('|'); store(); if(lane==='mk' && s[i]!=='.' && !Groove.on) cjMark(s[i],AC().currentTime+0.01); else if(lane!=='hd' && s[i]!=='.' && !Groove.on) cjHit(s[i],AC().currentTime+0.01,1); box.repaint(); };
   var meters=CJ_METERS.slice(), meter=meters.filter(function(m){ return m[2]===g.beats && m[3]===g.div; })[0], nb=g.p.split('|').length;
   if(!meter){ meter=[g.beats+'x'+g.div, g.beats+' tempos, '+g.div+' casas por tempo', g.beats, g.div]; meters.push(meter); }
-  var resize=function(beats,div,bars){ g.beats=beats; g.div=div; g.p=cjFit(g.p,beats*div,bars); g.h=cjFit(g.h,beats*div,bars); store(); render(true); };
-  box=grooveBox(g,{ title:x.n, bpm:o.bpm||it.bpm||80, get:function(){ return { p:g.p, h:g.h, beats:g.beats, div:g.div }; }, edit:edit, hands:true, onBpm:function(v){ if(x.base) it.bpm=v; else o.bpm=v; cjTouch(it); } });
+  var resize=function(beats,div,bars){ g.beats=beats; g.div=div; g.p=cjFit(g.p,beats*div,bars); g.h=cjFit(g.h,beats*div,bars); g.c=cjFit(g.c,beats*div,bars); store(); render(true); };
+  box=grooveBox(g,{ title:x.n, bpm:o.bpm||it.bpm||80, get:function(){ return { p:g.p, h:g.h, c:g.c, beats:g.beats, div:g.div }; }, edit:edit, hands:true, onBpm:function(v){ if(x.base) it.bpm=v; else o.bpm=v; cjTouch(it); } });
   var bopts=[[1,'1'],[2,'2'],[4,'4']]; if(!bopts.some(function(b){ return b[0]===nb; })) bopts.push([nb,String(nb)]);
   return el('div',{class:'cj-pat'},[
     el('div',{class:'row cj-meter'},[
       x.base ? null : field('Nome', el('input',{type:'text',id:'cjV'+idx,value:o.n||'',placeholder:'Variação',oninput:function(e){ o.n=e.target.value; cjTouch(it); }})),
       field('Compasso', select(meters.map(function(m){ return [m[0],m[1]]; }), meter[0], function(v){ var m=meters.filter(function(z){ return z[0]===v; })[0]; resize(m[2],m[3],nb); },'cjRhMeter'+idx)),
       field('Compassos', select(bopts, nb, function(v){ resize(g.beats,g.div,parseInt(v,10)); },'cjRhBars'+idx)),
-      el('button',{class:'btn sm',type:'button',text:'Limpar',onclick:function(){ g.p=cjFit('',g.beats*g.div,nb); g.h=cjFit('',g.beats*g.div,nb); store(); box.repaint(); }}),
+      el('button',{class:'btn sm',type:'button',text:'Limpar',onclick:function(){ g.p=cjFit('',g.beats*g.div,nb); g.h=cjFit('',g.beats*g.div,nb); g.c=cjFit('',g.beats*g.div,nb); store(); box.repaint(); }}),
       x.base ? null : el('button',{class:'btn sm danger',type:'button',text:'Remover variação',onclick:function(){ it.vs.splice(idx-1,1); cjTouch(it); render(true); }}) ]),
     box ]);
 }
@@ -3714,14 +3726,14 @@ function cjRhDetail(it){
     ? pats.map(function(x,i){ return cjPatEditor(it,x,i); }).concat([
         el('div',{class:'row'},[el('button',{class:'btn',type:'button',text:'+ Variação',onclick:function(){ if(!Array.isArray(it.vs)) it.vs=[]; it.vs.push({ n:'Variação '+(it.vs.length+1), p:'', h:'', beats:it.beats||2, div:it.div||4 }); cjTouch(it); render(true); }}),
           el('button',{class:'btn pri',type:'button',text:'Concluir edição',onclick:function(){ if(!cjRhHas(it)){ toast('Marque pelo menos uma casa da grade antes de concluir.'); return; } S.cjRhEdit=null; save(); render(true); }})]),
-        el('p',{class:'dim small',text:'Toque numa casa da linha A para agudo, de novo para toque fantasma, de novo para apagar. Na linha G: grave, grave com acento, fantasma grave, apagar. Na linha “mão”, D ou E.'}) ])
-    : pats.filter(function(x){ return cjPatHas(x.o); }).map(function(x){ var g=cjRhGrid(x.o); if(!/[DE]/.test(g.h)) g.h=''; return grooveBox(g,{ title:x.n, bpm:x.o.bpm||it.bpm||80, onBpm:function(v){ if(x.base){ it.bpm=v; } else x.o.bpm=v; cjTouch(it); } }); })
+        el('p',{class:'dim small',text:'Na linha x, a marcação (chimbal na borda ou prato): x, X acentuado, apagar. Toque numa casa da linha A para agudo, de novo para toque fantasma, de novo para apagar. Na linha G: grave, grave com acento, fantasma grave, apagar. Na linha “mão”, D ou E.'}) ])
+    : pats.filter(function(x){ return cjPatHas(x.o); }).map(function(x){ var g=cjRhGrid(x.o); if(!/[DE]/.test(g.h)) g.h=''; if(!/[xX]/.test(g.c)) g.c=''; return grooveBox(g,{ title:x.n, bpm:x.o.bpm||it.bpm||80, onBpm:function(v){ if(x.base){ it.bpm=v; } else x.o.bpm=v; cjTouch(it); } }); })
         .concat([el('div',{class:'row'},[el('button',{class:'btn sm',type:'button',id:'cjRhEditBtn',text:'Editar as levadas',onclick:function(){ S.cjRhEdit=it.id; save(); render(true); }})])]);
   return [el('section',{class:'sec'},[ cjBack(),
     el('p',{class:'dim small',text:'Ritmos do curso · '+(it.m||'Outros')+(it.src?' · '+it.src:'')}),
     el('div',{class:'row'},[el('button',{class:'cj-star',type:'button','aria-pressed':it.star?'true':'false','aria-label':it.star?'Tirar das prioridades':'Marcar como prioridade',text:it.star?'★':'☆',onclick:function(){ it.star=!it.star; cjTouch(it); render(true); }}), ttl]),
     el('div',{class:'segm three',role:'group','aria-label':'Situação'},CJ_ST_EX.map(function(st){ return el('button',{type:'button','aria-pressed':it.st===st?'true':'false',text:CJ_ST_LABEL[st],onclick:function(){ it.st=st; cjTouch(it); render(true); }}); })) ]
-    .concat(body).concat([ cjLegend(hands||editing, accents||editing),
+    .concat(body).concat([ cjLegend(hands||editing, accents||editing, editing||pats.some(function(x){ return /[xX]/.test(String(x.o.c||'')); })),
     el('div',{class:'grid2'},[
       field('Nome', el('input',{type:'text',id:'cjRhT',value:it.t||'',oninput:function(e){ it.t=e.target.value; ttl.textContent=it.t||'Sem nome'; cjTouch(it); }})),
       field('Módulo', el('input',{type:'text',id:'cjRhM',list:'cjMods',value:it.m||'',oninput:function(e){ it.m=e.target.value.trim()||'Outros'; cjTouch(it); }})) ]),
@@ -5028,7 +5040,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 66 (12/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 68 (12/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -5790,7 +5802,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=66;
+var APP_VER=68;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
@@ -5811,6 +5823,10 @@ function init(){
   mm.querySelector('button').addEventListener('click',function(){ Metro.toggle(); if(S.tab==='metronomo') render(); });
   mm.querySelector('.mm-open').addEventListener('click',function(){ openAux('metronomo'); });
   if(!S.cjSongs) S.cjSongs=cjSeedSongs(); if(!S.cjEx) S.cjEx=cjSeedEx();
+  /* 12/12: tarefa da aula semanal — groove em 11/8 (3+3+3+2), tirado do vídeo da bateria e passado para o cajon. Chimbal = marcação (x) junto com a nota */
+  var CJ118={ p:'B..GA...fAG..GA.......', c:'X.x.X.x.x.X.x.X.x.X.x.', n:'Meta: 175 bpm na colcheia. Conte 1-2-3 1-2-3 1-2-3 1-2. Bumbo = grave, caixa = agudo, chimbal = marcação (x) junto com a nota, na borda do cajon ou num prato; X é a marcação acentuada. Comece em 110 e suba 5 bpm a cada 4 compassos limpos.' };
+  if(!S.cjEx.some(function(x){ return x.id==='cx-11x8'; }) && !(S.del && S.del['cx-11x8'])) S.cjEx.push({ id:'cx-11x8', u:Date.now(), m:'Aula semanal', t:'Groove em 11/8 (3+3+3+2)', st:'praticando', star:true, bpm:110, beats:11, div:2, p:CJ118.p, c:CJ118.c, n:CJ118.n });
+  S.cjEx.forEach(function(x){ if(x.id==='cx-11x8' && !x.c){ x.p=CJ118.p; x.c=CJ118.c; x.n=CJ118.n; x.u=Date.now(); } });
   /* 24/11: anotações que estavam no campo Forma (sem números, ex.: "Chocalho") passam para Observação */
   if(!S.fcObsMig){ var nm=0; fcAll().forEach(function(f){ var fm=String(f.form||'').trim(); if(fm && !/\d/.test(fm) && !String(f.nt||'').trim()){ f.nt=fm; f.form=''; f.u=Date.now(); nm++; } }); S.fcObsMig=Date.now(); saveData(); if(nm) setTimeout(function(){ toast(nm+(nm===1?' anotação do campo Forma foi para Observação.':' anotações do campo Forma foram para Observação.')); },900); }
   if(!S.repDedup1){ var nd=repDedup(); S.repDedup1=Date.now(); saveData(); if(nd) setTimeout(function(){ toast(nd+(nd===1?' cópia vazia criada pelo repertório foi apagada':' cópias vazias criadas pelo repertório foram apagadas')+' (estão em Músicas apagadas).'); },800); }
