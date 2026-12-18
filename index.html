@@ -898,6 +898,20 @@ button.hj-song-h{cursor:pointer;text-decoration:underline;text-underline-offset:
 .slp{position:relative}
 .slp::after{content:"";position:absolute;top:-4px;left:50%;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--p);pointer-events:none}
 .slp.hld{opacity:.55}
+.iv-chips{flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.iv-dir{max-width:360px;margin-bottom:10px}
+.iv-info{background:var(--s2);border-radius:12px;padding:10px 12px;margin:6px 0 10px}
+.iv-info p{margin:3px 0}
+.iv-big{font-size:16px;margin:8px 0}
+.iv-opt{flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.iv-grid .oit-harp{max-width:none}
+.iv-grid p{margin:6px 0 0}
+.oit-cell.ivA{background:var(--pc);color:var(--on-pc);border-color:var(--p);box-shadow:inset 0 0 0 2px var(--p)}
+.oit-cell.ivB{box-shadow:inset 0 0 0 2px var(--p);font-weight:700}
+.oit-cell.ivA.ivB{background:var(--pc)}
+.oit-chip.iv-ok{background:var(--pc);color:var(--on-pc);border-color:var(--p);font-weight:700}
+.oit-chip.iv-bad{text-decoration:line-through;opacity:.7}
+.oit-chip:disabled{cursor:default}
 .oit-sec{border-left:4px solid var(--p);background:color-mix(in srgb,var(--p) 7%,transparent)}
 .oit-harp{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:10px 0 6px;max-width:560px}
 .oit-cell{border:1px solid var(--olv);background:var(--s3);color:var(--on-sv);border-radius:8px;padding:6px 0;text-align:center;display:flex;flex-direction:column;gap:2px;min-height:44px}
@@ -1779,6 +1793,82 @@ function practiceBox(seq, ctx, harp, onStep, opts){
 }
 
 /* ---------- tela: Gaita (mapa + afinador) ---------- */
+/* ---------- 18/12: Mapa › Intervalos — ver na gaita, ouvir e teste de ouvido ---------- */
+var IVS=[[0,1,'Uníssono','1J'],[1,2,'2ª menor','2m'],[2,2,'2ª Maior','2M'],[3,3,'3ª menor','3m'],[4,3,'3ª Maior','3M'],[5,4,'4ª Justa','4J'],[6,4,'4ª Aumentada','4A'],[6,5,'5ª diminuta','5d'],[7,5,'5ª Justa','5J'],[8,6,'6ª menor','6m'],[9,6,'6ª Maior','6M'],[10,7,'7ª menor','7m'],[11,7,'7ª Maior','7M'],[12,8,'8ª Justa','8J']];
+var IV_BASICO=['3m','3M','4J','5J','8J'];
+function ivBy(sh){ return IVS.filter(function(v){ return v[3]===sh; })[0]; }
+function ivTons(s){ var t=s/2; return s===0?'0 tom':(t===Math.floor(t)?String(t):Math.floor(t)+'½').replace(/^0½/,'½')+(t>1?' tons':' tom')+' ('+s+(s===1?' semitom':' semitons')+')'; }
+function ivInv(v){ if(v[1]===1) return ivBy('8J'); if(v[1]===8) return ivBy('1J');
+  var q=v[3].slice(-1), nq=q==='M'?'m':q==='m'?'M':q==='A'?'d':q==='d'?'A':'J'; return ivBy((9-v[1])+nq); }
+function ivNat(harp){ var seen={}, out=[]; harp.notes.filter(function(n){ return n.kind==='nat'; }).sort(function(a,b){ return a.midi-b.midi || a.hole-b.hole; })
+  .forEach(function(n){ if(!seen[n.midi]){ seen[n.midi]=1; out.push(n); } }); return out; }
+function ivWhere(harp, midi){ var ns=harp.notes.filter(function(n){ return n.midi===midi; }).sort(function(a,b){ return noteRank(a)-noteRank(b) || a.hole-b.hole; });
+  return ns.map(function(n){ return (n.dir===1?'+':'-')+n.hole+(n.kind==='bend'?"'".repeat(n.bend||1):n.kind==='over'?'°':''); }); }
+function ivSpell(rootMidi, v, ctx, desc){ var rn=C.pcName(rootMidi,ctx), tn;
+  try{ tn=C.spellIv(rn,[v[0]],[v[1]])[0]; }catch(e){ tn=null; }
+  if(!tn || /[#b]{2}|x/.test(tn)) tn=C.pcName(rootMidi+(desc?-v[0]:v[0]),ctx);
+  if(desc){ try{ var d=C.spellIv(rn,[12-v[0]],[v[1]===1?1:v[1]===8?1:9-v[1]])[0]; if(d && !/[#b]{2}/.test(d)) tn=d; }catch(e){} }
+  return [NN(rn), NN(tn)]; }
+function ivGrid(harp, a, b){
+  var holes=0; harp.notes.forEach(function(n){ if(n.hole>holes) holes=n.hole; });
+  var row=function(dir){ var cs=[]; for(var h=1;h<=holes;h++){ var n=harp.notes.filter(function(x){ return x.hole===h && x.dir===dir && x.kind==='nat'; })[0];
+      var m=n?n.midi:null, k=(m===a?' ivA':'')+(m===b?' ivB':'');
+      cs.push(el('div',{class:'oit-cell'+k},[el('b',{text:(dir===1?'+':'-')+h}), el('small',{text:m===a&&m===b?'as duas':m===a?'1ª nota':m===b?'2ª nota':''})])); }
+    return el('div',{class:'oit-harp',style:'grid-template-columns:repeat('+holes+',1fr)'},cs); };
+  return el('div',{class:'iv-grid'},[el('p',{class:'dim small',text:'Sopra'}), row(1), el('p',{class:'dim small',text:'Aspira'}), row(-1)]);
+}
+function viewIntervalos(){
+  var harp=harpObj(S.harp), ctx=harpCtx(S.harp), nat=ivNat(harp);
+  var st=S.iv||(S.iv={ modo:'ver', root:null, sel:'3M', desc:false, set:'basico', tipo:'asc' });
+  if(st.root==null || !nat.some(function(n){ return n.midi===st.root; })){ var r4=harp.notes.filter(function(n){ return n.hole===4 && n.dir===1 && n.kind==='nat'; })[0]; st.root=r4?r4.midi:nat[0].midi; }
+  var modoSeg=el('div',{class:'segm',role:'group','aria-label':'Modo'},[['ver','Ver e ouvir'],['ouvir','Teste de ouvido']].map(function(o){ return el('button',{type:'button','aria-pressed':st.modo===o[0]?'true':'false',text:o[1],onclick:function(){ st.modo=o[0]; save(); stopPlay(); render(true); }}); }));
+  var head=el('div',{class:'hj-h'},[el('h2',{text:'Intervalos'}), el('span',{class:'dim small',text:harpName(S.harp)})]);
+  return [ el('section',{class:'sec iv-sec'},[head, modoSeg].concat(st.modo==='ouvir' ? ivTeste(harp,ctx,nat,st) : ivVer(harp,ctx,nat,st))) ];
+}
+function ivVer(harp, ctx, nat, st){
+  var v=ivBy(st.sel), a=st.root, b=st.desc ? a-v[0] : a+v[0], names=ivSpell(a,v,ctx,st.desc), inv=ivInv(v), wb=ivWhere(harp,b);
+  var rootChips=el('div',{class:'row iv-chips'},nat.map(function(n){ return el('button',{type:'button',class:'oit-chip','aria-pressed':n.midi===a?'true':'false',text:(n.dir===1?'+':'-')+n.hole+' '+mName(n.midi,ctx),onclick:function(){ st.root=n.midi; save(); render(true); }}); }));
+  var ivChips=el('div',{class:'row iv-chips'},IVS.map(function(x){ return el('button',{type:'button',class:'oit-chip','aria-pressed':x[3]===st.sel?'true':'false',text:x[3],title:x[2],onclick:function(){ st.sel=x[3]; save(); render(true); }}); }));
+  var dir=el('div',{class:'segm iv-dir',role:'group','aria-label':'Direção'},[[false,'↑ Ascendente'],[true,'↓ Descendente']].map(function(o){ return el('button',{type:'button','aria-pressed':st.desc===o[0]?'true':'false',text:o[1],onclick:function(){ st.desc=o[0]; save(); render(true); }}); }));
+  var tipo=v[1]<=2?'conjunto (de grau)':'disjunto (de salto)';
+  var info=el('div',{class:'iv-info'},[
+    el('p',{class:'iv-big'},[el('b',{text:names[0]+' → '+names[1]}), ' · '+v[2]]),
+    el('p',{text:ivTons(v[0])+' · '+(v[0]===0?'mesma altura':tipo)+(v[0]===6?' · trítono':'')}),
+    el('p',{text:'Na gaita: '+(ivWhere(harp,a)[0]||'?')+' → '+(wb.length?wb.join(' ou '):'fora da extensão da gaita')+(wb.length && !/^[+-]\d+$/.test(wb[0])?" (com bend ou overblow)":'')}),
+    el('p',{class:'dim',text:'Inversão (regra do 9): '+v[1]+' + '+inv[1]+' = 9 → '+inv[2]+', '+ivTons(inv[0])+'.'}) ]);
+  var play=function(chord){ stopPlay(); if(!wb.length && (b<36||b>108)) return; playSeq(chord?[{midis:[a,b]}]:[{midis:[a]},{midis:[b]}], 70); };
+  return [
+    el('p',{class:'dim small',text:'1ª nota (toque numa nota da gaita):'}), rootChips,
+    el('p',{class:'dim small',text:'Intervalo:'}), ivChips, dir, info,
+    el('div',{class:'row'},[ el('button',{class:'btn',type:'button',text:'▶ Melódico (uma depois da outra)',onclick:function(){ play(false); }}), el('button',{class:'btn tonal',type:'button',text:'▶ Harmônico (juntas)',onclick:function(){ play(true); }}) ]),
+    ivGrid(harp,a,b),
+    el('p',{class:'dim small',text:'Atalho: da tônica da escala maior até os outros graus, as 4ª, 5ª e 8ª são justas e as 2ª, 3ª, 6ª e 7ª são maiores. Meio tom a menos: maior vira menor, justa vira diminuta. Meio tom a mais: aumentada.'}) ];
+}
+function ivTeste(harp, ctx, nat, st){
+  var pool=IVS.filter(function(v){ return v[0]>0 && v[3]!=='5d' && (st.set==='todos' || IV_BASICO.indexOf(v[3])>=0); });
+  var q=S.ivq, sc=S.ivScore||(S.ivScore={ ok:0, n:0 });
+  var natM=nat.map(function(n){ return n.midi; });
+  var novo=function(){ for(var k=0;k<60;k++){ var v=pool[Math.floor(Math.random()*pool.length)], r=natM[Math.floor(Math.random()*natM.length)];
+      var t=st.tipo==='misto'?['asc','desc','harm'][Math.floor(Math.random()*3)]:st.tipo, b=t==='desc'?r-v[0]:r+v[0];
+      if(natM.indexOf(b)>=0){ S.ivq={ a:r, b:b, iv:v[3], t:t, resp:null }; return; } } };
+  var tocar=function(){ if(!S.ivq) return; var x=S.ivq; stopPlay(); playSeq(x.t==='harm'?[{midis:[x.a,x.b]}]:[{midis:[x.a]},{midis:[x.b]}], 70); };
+  var opts=function(lbl,key,arr){ return el('div',{class:'row iv-opt'},[el('span',{class:'dim small',text:lbl})].concat(arr.map(function(o){ return el('button',{type:'button',class:'oit-chip','aria-pressed':st[key]===o[0]?'true':'false',text:o[1],onclick:function(){ st[key]=o[0]; S.ivq=null; save(); render(true); }}); }))); };
+  var body=[];
+  if(!q){ body.push(el('p',{text:'O app toca um intervalo e você diz qual é. Comece pelo básico (3ª menor, 3ª Maior, 4ª, 5ª e 8ª) e depois passe para todos.'})); }
+  else {
+    var v=ivBy(q.iv), names=ivSpell(q.a,v,ctx,q.t==='desc');
+    body.push(el('p',{class:'iv-big'},[el('b',{text:q.resp==null?'Qual é o intervalo?':(q.resp===q.iv?'✓ Isso! ':'✗ Era ')+v[2]}), q.resp==null?' ('+(q.t==='harm'?'harmônico':q.t==='desc'?'melódico descendente':'melódico ascendente')+')':' · '+names[0]+' → '+names[1]+' · '+ivWhere(harp,q.a)[0]+' → '+ivWhere(harp,q.b)[0]]));
+    body.push(el('div',{class:'row iv-chips'},pool.map(function(x){ var cls='oit-chip'+(q.resp!=null && x[3]===q.iv?' iv-ok':'')+(q.resp!=null && x[3]===q.resp && q.resp!==q.iv?' iv-bad':'');
+      return el('button',{type:'button',class:cls,text:x[2],disabled:q.resp!=null,onclick:function(){ q.resp=x[3]; sc.n++; if(x[3]===q.iv) sc.ok++; save(); render(true); }}); })));
+    if(q.resp!=null) body.push(ivGrid(harp,q.a,q.b));
+  }
+  return [ opts('Intervalos:','set',[['basico','Básico'],['todos','Todos']]), opts('Tipo:','tipo',[['asc','↑ Melódico'],['desc','↓ Melódico'],['harm','Harmônico'],['misto','Misturado']]) ]
+    .concat(body).concat([ el('div',{class:'row'},[
+      el('button',{class:'btn',type:'button',text:q&&q.resp==null?'↻ Ouvir de novo':'▶ Novo intervalo',onclick:function(){ if(!q || q.resp!=null){ novo(); save(); render(true); } tocar(); }}),
+      q && q.resp!=null ? el('button',{class:'btn tonal',type:'button',text:'↻ Ouvir este de novo',onclick:tocar}) : null,
+      el('span',{class:'dim small',text:'Acertos: '+sc.ok+' de '+sc.n}),
+      sc.n ? el('button',{class:'btn ghost sm',type:'button',text:'Zerar',onclick:function(){ S.ivScore={ok:0,n:0}; save(); render(true); }}) : null ]) ]);
+}
 /* ---------- 12/12: Mapa › Oitavas em tongue block (material do Luciano) ---------- */
 var OIT_EX=[
   { n:1, nome:'Primeira oitava', pares:[[1,4,'+'],[1,4,'-'],[2,5,'+'],[3,6,'+'],[3,7,'-']] },
@@ -1858,9 +1948,10 @@ function viewPosicoes(){
 }
 function noteRank(n){ return n.kind==='nat'?0:n.kind==='bend'?1:2; }
 function viewGaita(){
-  var seg=S.harp.type==='diat' ? el('div',{class:'segm map-seg',role:'group','aria-label':'Mapa'},[['oit','★ Oitavas'],['mapa','Mapa de notas'],['pos','Posições e graus']].map(function(o){ return el('button',{type:'button','aria-pressed':(S.mapSeg||'mapa')===o[0]?'true':'false',text:o[1],onclick:function(){ S.mapSeg=o[0]; save(); render(true); }}); })) : null;
+  var seg=S.harp.type==='diat' ? el('div',{class:'segm map-seg',role:'group','aria-label':'Mapa'},[['oit','★ Oitavas'],['mapa','Mapa'],['pos','Posições'],['int','Intervalos']].map(function(o){ return el('button',{type:'button','aria-pressed':(S.mapSeg||'mapa')===o[0]?'true':'false',text:o[1],onclick:function(){ S.mapSeg=o[0]; save(); render(true); }}); })) : null;
   if(seg && S.mapSeg==='pos'){ return [seg].concat(viewPosicoes()); }
   if(seg && S.mapSeg==='oit'){ return [seg].concat(viewOitavas()); }
+  if(seg && S.mapSeg==='int'){ return [seg].concat(viewIntervalos()); }
   var harp=harpObj(S.harp), ctx=harpCtx(S.harp), info=el('div',{class:'info dim',text:'Toque numa nota do mapa para ouvir e ver os detalhes.'});
   var hv=harpView(harp,{ctx:ctx,over:S.showOver,onTap:function(n){ info.textContent=describe(n,ctx); info.className='info'; }});
   liveCells(hv);
@@ -5168,7 +5259,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 72 (18/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 73 (18/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -5931,7 +6022,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=72;
+var APP_VER=73;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
