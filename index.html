@@ -891,6 +891,13 @@ button.hj-song-h{cursor:pointer;text-decoration:underline;text-underline-offset:
 .hj-sub h3{font-size:16px}
 /* Mapa › Posições e graus */
 .map-seg{margin-bottom:12px;max-width:560px}
+.slap-step{margin:14px 0;padding-top:10px;border-top:1px solid var(--olv)}
+.slap-step h4{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:15px}
+.slap-n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--pc);color:var(--on-pc);font-size:13px;font-weight:700}
+.slap-fala p{margin:4px 0;font-family:var(--f-mono);font-size:13px;line-height:1.6}
+.slp{position:relative}
+.slp::after{content:"";position:absolute;top:-4px;left:50%;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--p);pointer-events:none}
+.slp.hld{opacity:.55}
 .oit-sec{border-left:4px solid var(--p);background:color-mix(in srgb,var(--p) 7%,transparent)}
 .oit-harp{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:10px 0 6px;max-width:560px}
 .oit-cell{border:1px solid var(--olv);background:var(--s3);color:var(--on-sv);border-radius:8px;padding:6px 0;text-align:center;display:flex;flex-direction:column;gap:2px;min-height:44px}
@@ -3065,7 +3072,8 @@ function lucSemana(){ return 'Semana: '+LUC_DIAS.map(function(x){ var p=LUC.PLAN
 function aulaSong(t){ var k=rotKey(t), hit=null; S.songs.forEach(function(s){ if(!hit && (!s.harp || s.harp.type!=='crom') && rotKey(s.title).indexOf(k)>=0) hit=s; }); return hit; }
 function lucAddSong(t){
   var tab = /susanna/i.test(t) ? LUC.SUS : '';
-  S.songs.push({id:'m'+Date.now(),u:Date.now(),title:/susanna/i.test(t)?'Oh, Susanna!':'Asa Branca - Luiz Gonzaga',key:null,harp:{type:'diat',key:0},bpm:80,text:tab});
+  var tit=/susanna/i.test(t)?'Oh, Susanna!':/storms/i.test(t)?'Song of Storms (Zelda)':'Asa Branca - Luiz Gonzaga';
+  S.songs.push({id:'m'+Date.now(),u:Date.now(),title:tit,key:null,harp:{type:'diat',key:0},bpm:/storms/i.test(t)?60:80,text:tab});
   saveData(); render();
 }
 function beneCard(cls){
@@ -3085,6 +3093,66 @@ function beneCard(cls){
     el('p',{class:'dim small',text:lucSemana()}),
     el('div',{class:'aula-rot'},[hjBlock(ROTINA_TXT, [])]) ]));
 }
+/* 14/12: Luciano — Oh, Susanna! com tongue slap EM CADA TEMPO (não em cada nota), em 4 camadas: falar, ar+slap parado no 4, furos sem slap, tudo junto.
+   Melodia: Stephen Foster, 1848, domínio público. Cada nota: [furo, 1 = cai no tempo (slap), 1 no 3º campo = nota segurada (o slap marca o tempo de novo)] */
+var SLAP_INI='2026-12-14';
+var SLAP_M1=[['+5',1],['+6',1],['+6',1],['+6',1,1],['-6',0]], SLAP_M2=[['+6',1],['+5',1],['+4',1],['+4',1,1],['-4',0]], SLAP_M7=[['+5',1],['+5',1],['-4',1],['-4',1]], SLAP_M8=[['+4',1],['+4',1,1],['+4',1,1],['+4',1,1]];
+var SLAP_SUS=[
+  { t:'Estrofe 1', ms:[[['+4',1],['-4',0]], SLAP_M1, SLAP_M2, [['+5',1],['+5',1],['-4',1],['+4',1]], [['-4',1],['-4',1,1],['-4',1,1],['+4',1],['-4',0]]] },
+  { t:'Estrofe 2', ms:[SLAP_M1, SLAP_M2, SLAP_M7, SLAP_M8] },
+  { t:'Refrão', ms:[[['-5',1],['-5',1,1],['-5',1],['-5',1,1]], [['-6',1],['-6',1,1],['-6',1],['-6',1,1]], [['+6',1],['+6',1],['+5',1],['+4',1]], [['-4',1],['-4',1,1],['-4',1,1],['+4',1],['-4',0]]] },
+  { t:'Final', ms:[SLAP_M1, SLAP_M2, SLAP_M7, SLAP_M8] } ];
+/* modo: 'fala' (TÁ/da), 'ar' (mesmo ritmo no furo 4), 'furos' (sem slap, notas seguradas não repetem), 'tudo' */
+function slapLine(ms, modo){
+  var out=[], marks=[];
+  ms.forEach(function(m,mi){ if(mi) out.push('|');
+    m.forEach(function(n){
+      if(modo==='furos' && n[2]) return;
+      if(modo==='fala'){ out.push(n[1]?'TÁ':'da'); return; }
+      var tok=modo==='ar' ? (n[0].charAt(0)==='-'?'-4':'+4') : n[0];
+      out.push(tok); marks.push(modo==='furos'?0:(n[1]?(n[2]?2:1):0)); }); });
+  return { text:out.join(' '), marks:marks };
+}
+function slapTab(modo, harp, ctx){
+  var lines=SLAP_SUS.map(function(p){ return slapLine(p.ms, modo); });
+  var parsed=C.parseTab(lines.map(function(l){ return l.text; }).join('\n'), harp), te=tabElement(parsed,ctx);
+  parsed.forEach(function(ln,li){ var k=0; ln.items.forEach(function(it,ii){ if(it.type!=='note') return; var mk=lines[li].marks[k++], b=te.els[li+':'+ii]; if(b && mk){ b.classList.add('slp'); if(mk===2) b.classList.add('hld'); } }); });
+  return { el:te, parsed:parsed, te:te };
+}
+function slapStep(n, titulo, min, txt, body){ return el('div',{class:'slap-step'},[el('h4',{},[el('span',{class:'slap-n',text:String(n)}), titulo, el('small',{class:'dim',text:' · '+min+'min'})]), el('p',{text:txt}), body]); }
+function slapCard(cls){
+  if(S.harp.type!=='diat') return null;
+  var harp=C.makeDiatonic(0), ctx=harpCtx({type:'diat',key:0});
+  var metro=function(b){ return el('button',{class:'btn sm',type:'button',text:'Metrônomo a '+b,onclick:function(){ S.metro.bpm=b; S.metro.beats=4; save(); Metro.start(); paintMini(); }}); };
+  var withMic=function(modo){ var t=slapTab(modo,harp,ctx), seq=C.tabSequence(t.parsed), open=S.slapMic===modo;
+    var hl=function(i){ Object.keys(t.te.els).forEach(function(k){ t.te.els[k].classList.remove('cur'); }); if(i>=0 && seq[i]){ var b=t.te.els[seq[i].line+':'+seq[i].item]; if(b) b.classList.add('cur'); } };
+    return [ el('div',{class:'sheet'},[t.el]),
+      el('div',{class:'row'},[ metro(60), el('button',{class:'btn sm'+(open?' tonal':''),type:'button',text:open?'Fechar o microfone':'Praticar com microfone',onclick:function(){ S.slapMic=open?null:modo; save(); render(true); }}) ]),
+      open ? practiceBox(seq, ctx, harp, function(run,i){ hl(i); }) : null ]; };
+  var fala=el('div',{class:'slap-fala'},SLAP_SUS.map(function(p){ return el('p',{},[el('b',{text:p.t+': '}), slapLine(p.ms,'fala').text]); }));
+  var songs=['Oh, Susanna','Asa Branca','Song of Storms'];
+  return el('section',{class:(cls||'sec')+' renan'},[
+    el('div',{class:'hj-h'},[el('h3',{text:'Aula do Luciano · tongue slap'}), el('span',{class:'dim small',text:'gaita em Dó · os 4 passos todo dia'})]),
+    el('p',{text:'Oh, Susanna! com slap em cada tempo, e não em cada nota. Cada passo treina uma camada sozinha, e o passo 4 junta tudo. O ponto em cima da nota é o slap (cai no tempo). Ponto em nota clara = a nota continua soando e o slap marca o tempo de novo. Sem ponto = nota entre os tempos, só com a língua tapando.'}),
+    slapStep(1,'Sem gaita: falar o ritmo',3,'Metrônomo a 60. Fale a melodia no ritmo: TÁ nas notas do tempo, da nas outras. Quando sair sem pensar, a língua já sabe o padrão.', el('div',{},[fala, el('div',{class:'row'},[metro(60)])])),
+    slapStep(2,'Ar + slap, parado no furo 4',5,'O mesmo ritmo e o mesmo sopra/aspira da melodia, sem sair do furo 4. Junta o ar com o slap sem ter que andar pela gaita.', el('div',{},withMic('ar'))),
+    slapStep(3,'Furos no tempo, sem slap',5,'A melodia em tongue block normal, sem slap: só os furos certos no tempo certo, até a mão ir sozinha.', el('div',{},withMic('furos'))),
+    slapStep(4,'Tudo junto, 2 compassos por vez',7,'Pegue 2 compassos (entre as barras) e toque com tudo junto. Saiu 4 vezes seguidas limpo, passe para os 2 seguintes; depois emende. No final, uma passada inteira sem parar, mesmo errando.', el('div',{},withMic('tudo'))),
+    el('div',{class:'slap-step'},[el('h4',{},[el('span',{class:'slap-n',text:'+'}), 'Asa Branca em baião', el('small',{class:'dim',text:' · 5min'})]), el('p',{text:'Marcando o tempo com a língua, no ritmo do baião. Use as mesmas camadas: primeiro só o ritmo, depois a melodia.'})]),
+    el('div',{class:'slap-step'},[el('h4',{},[el('span',{class:'slap-n',text:'+'}), 'Song of Storms (Zelda) em 3/4', el('small',{class:'dim',text:' · 8min'})]),
+      el('p',{text:'Para variar do Oh, Susanna. Em 3/4, o slap vai no 1 de cada compasso: UM-dois-três, como uma valsa. Mesmas camadas dos 4 passos: falar o ritmo, ar + slap parado num furo, melodia sem slap, tudo junto. Quando estiver firme, slap no 1 e no 3. A tab você coloca na música, pelo botão abaixo.'}),
+      el('div',{class:'row'},[ el('button',{class:'btn sm',type:'button',text:'Metrônomo em 3/4 a 60',onclick:function(){ S.metro.bpm=60; S.metro.beats=3; save(); Metro.start(); paintMini(); }}) ])]),
+    el('p',{class:'dim small',text:'Regras: errou 3 vezes seguidas, desça 10 bpm ou volte um passo. No começo o slap pode sair fraco: primeiro o tempo, depois o som.'}),
+    el('div',{class:'row'},songs.map(function(t){ var sg=aulaSong(t);
+      return sg ? el('button',{class:'btn tonal',type:'button',text:t,onclick:function(){ openSongFrom('g',sg); }})
+        : el('button',{class:'btn',type:'button',text:'+ '+t,title:'Adicionar à lista de músicas',onclick:function(){ lucAddSong(t); }}); })),
+    el('div',{class:'aula-rot'},[hjBlock(ROTINA_TXT, [])]) ]);
+}
+function slapMini(){
+  if(S.harp.type!=='diat') return null;
+  return el('button',{class:'hj-song two',type:'button',onclick:function(){ S.tab='exercicios'; S.exSeg='dia'; S.back='exercicios'; S.ex=null; save(); render(); window.scrollTo(0,0); }},[
+    el('span',{class:'ins-tag g',text:'Aula'}), el('span',{class:'two-t'},[el('b',{text:'★ Tongue slap em cada tempo'}), el('small',{text:'Oh, Susanna! em 4 passos + Asa Branca + Song of Storms'})]), el('i',{text:'›'})]);
+}
 function beneMini(){
   if(S.harp.type!=='diat') return null; var p=lucPlano();
   var ex = p[0]==='rev' ? 'revisão (a)–(e)' : p[0].split('').map(function(c){ return '('+c+')'; }).join(' + ');
@@ -3093,6 +3161,7 @@ function beneMini(){
     el('span',{class:'ins-tag g',text:'Aula'}), el('span',{class:'two-t'},[el('b',{text:'★ Tongue block com acompanhamento'}), el('small',{text:'hoje: '+ex+' · '+sg})]), el('i',{text:'›'})]);
 }
 function renanCard(cls){
+  if(today()>=SLAP_INI) return slapCard(cls);
   if(today()>=RENAN_FIM) return beneCard(cls);
   if(S.harp.type!=='diat') return null;
   var h=renanHoje(), ver=S.renanVer && S.renanVer.d===rotDayIndex() ? S.renanVer.n : h.n, song=renanSong(ver);
@@ -3105,6 +3174,7 @@ function renanCard(cls){
     el('p',{class:'dim small',text:'Um bloco por dia, alternando. No gestor, ao marcar o bloco 1 da gaita como feito, o dia seguinte já vem com o outro bloco.'}) ]);
 }
 function renanMini(){
+  if(today()>=SLAP_INI) return slapMini();
   if(today()>=RENAN_FIM) return beneMini();
   if(S.harp.type!=='diat') return null; var h=renanHoje();
   return el('button',{class:'hj-song two',type:'button',onclick:function(){ S.tab='exercicios'; S.exSeg='dia'; S.back='exercicios'; S.ex=null; S.renanVer=null; save(); render(); window.scrollTo(0,0); }},[
@@ -5098,7 +5168,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 70 (14/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 72 (18/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -5861,7 +5931,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=70;
+var APP_VER=72;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
