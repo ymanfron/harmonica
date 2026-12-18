@@ -1809,11 +1809,16 @@ function ivSpell(rootMidi, v, ctx, desc){ var rn=C.pcName(rootMidi,ctx), tn;
   if(!tn || /[#b]{2}|x/.test(tn)) tn=C.pcName(rootMidi+(desc?-v[0]:v[0]),ctx);
   if(desc){ try{ var d=C.spellIv(rn,[12-v[0]],[v[1]===1?1:v[1]===8?1:9-v[1]])[0]; if(d && !/[#b]{2}/.test(d)) tn=d; }catch(e){} }
   return [NN(rn), NN(tn)]; }
+/* onde tocar uma nota: a posição mais simples (natural, depois bend, depois overblow) */
+function ivPos(harp, midi){ return harp.notes.filter(function(n){ return n.midi===midi; }).sort(function(x,y){ return noteRank(x)-noteRank(y) || x.hole-y.hole; })[0] || null; }
+function ivTec(n){ return !n || n.kind==='nat' ? '' : n.kind==='bend' ? ' · bend '+"'".repeat(n.bend||1) : (n.dir===1?' · overblow':' · overdraw'); }
 function ivGrid(harp, a, b){
   var holes=0; harp.notes.forEach(function(n){ if(n.hole>holes) holes=n.hole; });
-  var row=function(dir){ var cs=[]; for(var h=1;h<=holes;h++){ var n=harp.notes.filter(function(x){ return x.hole===h && x.dir===dir && x.kind==='nat'; })[0];
-      var m=n?n.midi:null, k=(m===a?' ivA':'')+(m===b?' ivB':'');
-      cs.push(el('div',{class:'oit-cell'+k},[el('b',{text:(dir===1?'+':'-')+h}), el('small',{text:m===a&&m===b?'as duas':m===a?'1ª nota':m===b?'2ª nota':''})])); }
+  var pa=ivPos(harp,a), pb=ivPos(harp,b);
+  var row=function(dir){ var cs=[]; for(var h=1;h<=holes;h++){
+      var isA=!!(pa && pa.hole===h && pa.dir===dir), isB=!!(pb && pb.hole===h && pb.dir===dir), k=(isA?' ivA':'')+(isB?' ivB':'');
+      var lbl = isA&&isB ? (a===b?'as duas':'1ª · 2ª'+ivTec(pb)) : isA ? '1ª nota'+ivTec(pa) : isB ? '2ª nota'+ivTec(pb) : '';
+      cs.push(el('div',{class:'oit-cell'+k},[el('b',{text:(dir===1?'+':'-')+h}), el('small',{text:lbl})])); }
     return el('div',{class:'oit-harp',style:'grid-template-columns:repeat('+holes+',1fr)'},cs); };
   return el('div',{class:'iv-grid'},[el('p',{class:'dim small',text:'Sopra'}), row(1), el('p',{class:'dim small',text:'Aspira'}), row(-1)]);
 }
@@ -5259,7 +5264,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 73 (18/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 74 (18/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -6022,7 +6027,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=73;
+var APP_VER=74;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
