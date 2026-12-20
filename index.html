@@ -935,6 +935,14 @@ html.no-tabs .tabs-bottom{display:none}
 .dr-leg b{color:var(--p)}.dr-leg b.acc{background:var(--pc);color:var(--on-pc);border-radius:4px;padding:0 2px}.dr-leg b.gh{opacity:.55}
 .dr-new{flex-wrap:wrap;gap:10px;align-items:center}
 .dr-new select{margin-left:4px}
+.fd-show{display:flex;gap:18px;align-items:flex-start;margin:12px 0}
+.fd-dia{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;background:var(--s2);border-radius:14px;width:max-content}
+.fd-th{display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:4px}.fd-th small{font-size:10px;color:var(--on-sv)}
+.fd-col{display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 10px;border-radius:12px;background:var(--s3)}
+.fd-h{width:18px;height:18px;border-radius:50%;border:2px solid var(--p);background:transparent;display:block}
+.fd-dia.big .fd-h{width:24px;height:24px}
+.fd-h.on{background:var(--p)}.fd-h.half{background:linear-gradient(90deg,var(--p) 50%,transparent 50%)}
+.fd-sep{display:block;width:22px;height:2px;background:var(--olv);margin:2px 0}
 .ins-seq{display:flex;flex-direction:column;gap:6px;margin:8px 0}
 .ins-line{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .ins-tok{display:inline-flex;flex-direction:column;align-items:center;min-width:34px;padding:4px 6px;border-radius:8px;background:var(--s2);border:1px solid var(--olv)}
@@ -4297,6 +4305,8 @@ function insTone(kind, midis, when, dur){ var a=AC();
   midis.forEach(function(m){ var fr=C.midiFreq(m,S.a4), g=a.createGain(), o=a.createOscillator(), f=a.createBiquadFilter();
     if(kind==='kalimba'){ o.type='sine'; o.frequency.value=fr; var o2=a.createOscillator(), g2=a.createGain(); o2.type='sine'; o2.frequency.value=fr*5.4; g2.gain.setValueAtTime(0.05,when); g2.gain.exponentialRampToValueAtTime(0.0005,when+0.12); o2.connect(g2); g2.connect(a.destination); o2.start(when); o2.stop(when+0.15); voices.push(o2);
       g.gain.setValueAtTime(0.0001,when); g.gain.exponentialRampToValueAtTime(0.22/Math.sqrt(midis.length),when+0.006); g.gain.exponentialRampToValueAtTime(0.0008,when+Math.max(0.8,dur*1.6)); o.connect(g); g.connect(a.destination); o.start(when); o.stop(when+Math.max(0.8,dur*1.6)+0.05); }
+    else if(kind==='flauta'){ o.type='triangle'; o.frequency.value=fr; var lf=a.createOscillator(), lgf=a.createGain(); lf.frequency.value=5; lgf.gain.value=fr*0.004; lf.connect(lgf); lgf.connect(o.frequency); lf.start(when+0.2); lf.stop(when+dur+0.05);
+      g.gain.setValueAtTime(0,when); g.gain.linearRampToValueAtTime(0.16,when+0.04); g.gain.setValueAtTime(0.16,Math.max(when+0.05,when+dur-0.05)); g.gain.linearRampToValueAtTime(0,when+dur); o.connect(g); g.connect(a.destination); o.start(when); o.stop(when+dur+0.05); }
     else { o.type='sawtooth'; o.frequency.value=fr; var lfo=a.createOscillator(), lg=a.createGain(); lfo.frequency.value=5.5; lg.gain.value=fr*0.006; lfo.connect(lg); lg.connect(o.frequency); lfo.start(when+0.15); lfo.stop(when+dur+0.05);
       f.type='lowpass'; f.frequency.value=Math.min(6000,fr*4); f.Q.value=1.2; g.gain.setValueAtTime(0,when); g.gain.linearRampToValueAtTime(0.11,when+0.08); g.gain.setValueAtTime(0.11,Math.max(when+0.09,when+dur-0.08)); g.gain.linearRampToValueAtTime(0,when+dur);
       o.connect(f); f.connect(g); g.connect(a.destination); o.start(when); o.stop(when+dur+0.05); }
@@ -4401,8 +4411,89 @@ var KB_SONGS=[{ t:'Brilha, Brilha, Estrelinha', txt:'1 1 5 5 6 6 5\n4 4 3 3 2 2 
 var KB_EXS=[{ t:'Escala de Dó, oitava do meio', txt:'1 2 3 4 5 6 7 1\' 1\' 7 6 5 4 3 2 1', bpm:70 },{ t:'Terças', txt:'1+3 2+4 3+5 4+6 5+7 6+1\' 7+2\' 1\'+3\'', bpm:60 },{ t:'Acordes de Dó, Fá e Sol', txt:'1+3+5 4+6+1\' 5+7+2\' 1+3+5', bpm:50 },{ t:'Polegares alternados (arpejo)', txt:'1 5 3 5 1 5 3 5 | 4 6 1\' 6 5 7 2\' 7', bpm:70 }];
 var VL_SONGS=[{ t:'Brilha, Brilha, Estrelinha (em Ré)', txt:'D4 D4 A4 A4 B4 B4 A4\nG4 G4 F#4 F#4 E4 E4 D4', bpm:80, n:'Tradicional, domínio público.' },{ t:'Ode à Alegria (em Ré)', txt:'F#4 F#4 G4 A4 A4 G4 F#4 E4 D4 D4 E4 F#4 F#4 E4 E4\nF#4 F#4 G4 A4 A4 G4 F#4 E4 D4 D4 E4 F#4 E4 D4 D4', bpm:90, n:'Domínio público.' }];
 var VL_EXS=[{ t:'Cordas soltas', txt:'G3 D4 A4 E5 A4 D4 G3', bpm:50 },{ t:'Escala de Ré maior', txt:'D4 E4 F#4 G4 A4 B4 C#5 D5 C#5 B4 A4 G4 F#4 E4 D4', bpm:60 },{ t:'Escala de Lá maior', txt:'A4 B4 C#5 D5 E5 F#5 G#5 A5 G#5 F#5 E5 D5 C#5 B4 A4', bpm:60 },{ t:'Escala de Sol maior (duas cordas)', txt:'G3 A3 B3 C4 D4 E4 F#4 G4 F#4 E4 D4 C4 B3 A3 G3', bpm:55 }];
+/* ---------- 20/12: FLAUTA DOCE soprano em Dó (dedilhado barroco; opção germânica). Notas escritas (C4…A5); ela soa uma oitava acima ---------- */
+/* dedilhado: [polegar, 1, 2, 3, 4, 5, 6, 7] · 1 tapado, 0 aberto, .5 meio polegar */
+var FD_DED={ C4:[1,1,1,1,1,1,1,1], D4:[1,1,1,1,1,1,1,0], E4:[1,1,1,1,1,1,0,0], F4:[1,1,1,1,1,0,1,1], 'F#4':[1,1,1,1,0,1,1,0], G4:[1,1,1,1,0,0,0,0], A4:[1,1,1,0,0,0,0,0],
+  Bb4:[1,1,0,1,1,0,0,0], B4:[1,1,0,0,0,0,0,0], C5:[1,0,1,0,0,0,0,0], 'C#5':[0,1,1,0,0,0,0,0], D5:[0,0,1,0,0,0,0,0], E5:[.5,1,1,1,1,1,0,0], F5:[.5,1,1,1,1,0,1,0], 'F#5':[.5,1,1,1,0,1,0,0], G5:[.5,1,1,1,0,0,0,0], A5:[.5,1,1,0,0,0,0,0] };
+var FD_GERM_F4=[1,1,1,1,1,0,0,0];
+var FD_NAMES=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+function fdWritten(m){ var w=m-12; return FD_NAMES[w%12]+(Math.floor(w/12)-1); }
+function fdDed(m){ var k=fdWritten(m); if(k==='F4' && S.fdGerm) return FD_GERM_F4; return FD_DED[k]||null; }
+function fdTxt(d){ if(!d) return 'fora da tabela'; var t=(d[0]===.5?'meio polegar':d[0]?'polegar':'sem polegar'), f=[]; for(var i=1;i<8;i++) if(d[i]) f.push(i); return t+(f.length?' + '+f.join(' '):''); }
+function fdDiagram(d, big){
+  var hole=function(v,lbl){ return el('span',{class:'fd-h'+(v===1?' on':v===.5?' half':''),title:lbl}); };
+  if(!d) return el('div',{class:'fd-dia'+(big?' big':'')},[el('small',{text:'—'})]);
+  return el('div',{class:'fd-dia'+(big?' big':'')},[ el('div',{class:'fd-th'},[hole(d[0],'polegar'), el('small',{text:'pol.'})]),
+    el('div',{class:'fd-col'},[hole(d[1],'1'),hole(d[2],'2'),hole(d[3],'3'), el('i',{class:'fd-sep'}), hole(d[4],'4'),hole(d[5],'5'),hole(d[6],'6'),hole(d[7],'7')]) ]); }
+function viewFdDedilhado(){
+  var keys=['C4','D4','E4','F4','F#4','G4','A4','Bb4','B4','C5','C#5','D5','E5','F5','F#5','G5','A5'], sel=S.fdSel||'G4';
+  var m=vlParseTok(sel)+12, d=fdDed(m), live=el('p',{class:'mtxt dim',text:'Com o microfone ligado, o app mostra o dedilhado da nota que você tocar.'}), liveDia=el('div');
+  sub(function(r){ if(r.midi==null) return; var mm=Math.round(r.midi), dd=fdDed(mm); live.textContent='Ouvindo '+ptName(mm)+' ('+fdWritten(mm)+') · '+fdTxt(dd); liveDia.textContent=''; liveDia.appendChild(fdDiagram(dd)); });
+  return [ el('section',{class:'sec'},[ el('div',{class:'hj-h'},[el('h2',{text:'Dedilhado'}), el('span',{class:'dim small',text:'flauta doce soprano em Dó · '+(S.fdGerm?'germânica':'barroca')})]),
+    el('div',{class:'row iv-chips'},keys.map(function(k){ return el('button',{type:'button',class:'oit-chip','aria-pressed':k===sel?'true':'false',text:k,onclick:function(){ S.fdSel=k; save(); insTone('flauta',[vlParseTok(k)+12],AC().currentTime+0.01,0.8); render(true); }}); })),
+    el('div',{class:'fd-show'},[ fdDiagram(d,true), el('div',{},[ el('p',{class:'iv-big'},[el('b',{text:ptName(m)+' ('+sel+')'})]), el('p',{text:fdTxt(d)}),
+      el('p',{class:'dim small',text:'Furo 0 é o polegar, atrás. Mão esquerda em cima (1, 2, 3), mão direita embaixo (4 a 7). Meio polegar: deixe uma frestinha aberta no furo de trás para as notas agudas.'}) ]) ]),
+    el('div',{class:'row'},[ el('button',{class:'btn sm',type:'button',text:Mic.on?'Desligar microfone':'Ligar microfone',onclick:function(){ if(Mic.on){ Mic.stop(); render(true); } else Mic.start().then(function(){ render(true); },function(){ render(true); }); }}),
+      el('label',{class:'gr-ck'},[el('input',{type:'checkbox',checked:!!S.fdGerm,onchange:function(e){ S.fdGerm=e.target.checked; save(); render(true); }}),' Minha flauta é germânica (o Fá é só 0 1 2 3 4)']) ]),
+    live, liveDia ]) ];
+}
+INS_CFG.flauta={ t:'Flauta doce', sub:'soprano em Dó', tabs:[['hoje','Hoje','hoje'],['musicas','Músicas','musicas'],['exercicios','Exercícios','exercicios'],['dedilhado','Dedilhado','dedilhado'],['teoria','Teoria','teoria'],['curso','Curso','curso']],
+  parse:function(t){ var m=vlParseTok(t); return m==null?null:m+12; }, tok:fdWritten, info:function(m){ return fdWritten(m)+' · '+fdTxt(fdDed(m)); },
+  hint:'Notas escritas com nome e oitava, como na partitura: C4 (o Dó mais grave) até A5. A flauta soprano soa uma oitava acima do escrito; o app já considera isso.' };
+var FD_SONGS=[{ t:'Brilha, Brilha, Estrelinha (em Sol)', txt:'G4 G4 D5 D5 E5 E5 D5\nC5 C5 B4 B4 A4 A4 G4', bpm:80, n:'Tradicional, domínio público.' },{ t:'Ode à Alegria (em Sol)', txt:'B4 B4 C5 D5 D5 C5 B4 A4 G4 G4 A4 B4 B4 A4 A4\nB4 B4 C5 D5 D5 C5 B4 A4 G4 G4 A4 B4 A4 G4 G4', bpm:90, n:'Domínio público.' }];
+var FD_EXS=[{ t:'Si, Lá, Sol (mão esquerda)', txt:'B4 A4 G4 A4 B4 B4 B4 | A4 A4 A4 B4 B4 B4', bpm:70 },{ t:'Escala de Dó (escrita C4 a C5)', txt:'C4 D4 E4 F4 G4 A4 B4 C5 C5 B4 A4 G4 F4 E4 D4 C4', bpm:60 },{ t:'Escala de Sol (com Fá#)', txt:'G4 A4 B4 C5 D5 E5 F#5 G5', bpm:60 }];
+var FD_TEORIA=[
+{ id:'fdt1', t:'O instrumento', d:'Partes, postura e sopro.', l:[
+  { id:'fdt1.1', t:'A flauta doce', c:[
+    'A flauta doce tem bico, corpo com 7 furos na frente e 1 atrás (o do polegar), e pé. A soprano em Dó soa uma oitava acima do que está escrito.',
+    'Mão esquerda em cima (polegar atrás, furos 1, 2 e 3); mão direita embaixo (furos 4 a 7). Os dedos tapam com a polpa, sem apertar.',
+    'Existem dois dedilhados: **barroco** (o mais comum) e **germânico**, que muda principalmente o Fá. Confira o que está escrito na sua flauta (às vezes um "B" ou "G") e ajuste na aba Dedilhado.'],
+    q:[ Q('A mão que fica em cima é a…',['esquerda','direita'],0), Q('A soprano em Dó soa…',['como está escrito','uma oitava acima do escrito'],1) ] },
+  { id:'fdt1.2', t:'Sopro e articulação', c:[
+    'O sopro da flauta doce é suave, como um "fu" morno. Soprar forte demais deixa a nota alta e chiada, principalmente nas graves.',
+    'Cada nota começa com a língua dizendo "tu" (ou "du", mais suave). É isso que separa as notas, não parar o ar.'],
+    q:[ Q('As notas graves pedem sopro…',['mais forte','mais suave'],1), Q('O que separa uma nota da outra?',['a língua ("tu")','parar o ar'],0) ] } ] },
+{ id:'fdt2', t:'Leitura', d:'Notas na pauta e o meio polegar.', l:[
+  { id:'fdt2.1', t:'Notas e oitavas', c:[
+    'A flauta lê em clave de Sol. O Dó mais grave (C4 no app) fica na linha suplementar abaixo da pauta; o Sol (G4), na 2ª linha.',
+    'Para as notas da oitava de cima (Mi agudo em diante), o polegar abre uma frestinha: é o **meio polegar**.'],
+    q:[ Q('O meio polegar é usado para…',['as notas graves','as notas agudas'],1) ] } ] } ];
+CURSOS.flauta={ t:'Curso de flauta doce', ins:'flauta', kind:'flauta', intro:'Para a flauta doce soprano em Dó. As provas usam o microfone; o sopro e a articulação você confere pela gravação.',
+  mods:[
+  { id:'f1', t:'Sopro e as notas Si, Lá e Sol', meta:'som limpo com a mão esquerda',
+    teoria:['Comece só com a mão esquerda: Si (polegar + 1), Lá (polegar + 1 2), Sol (polegar + 1 2 3).','Sopro suave e "tu" no começo de cada nota.'],
+    quiz:[['O Sol se toca com…',['polegar + 1 2 3','polegar + 1','1 2 3 sem polegar'],0],['O sopro da flauta doce é…',['forte','suave'],1]],
+    ex:[{ id:'e1', t:'Si, Lá, Sol', tipo:'tab', tab:'B4 A4 G4 A4 B4 B4 B4 A4 A4 A4 B4 B4 B4', bpm:60 }],
+    prova:{ t:'Si, Lá, Sol', tipo:'notas', tab:'B4 A4 G4 A4 B4 A4 G4', bpm:60, cents:35 } },
+  { id:'f2', t:'Dó e Ré agudos', meta:'tirar o polegar no Ré sem guinchar',
+    teoria:['Dó agudo (C5): polegar + 2. Ré agudo (D5): só o 2, sem polegar.','Na troca Dó → Ré, o polegar sai e o 2 fica: os outros dedos não se mexem.'],
+    quiz:[['O Ré agudo (D5) é…',['só o furo 2','polegar + 2','polegar + 1 2 3'],0]],
+    ex:[{ id:'e1', t:'Sol, Lá, Si, Dó, Ré', tipo:'tab', tab:'G4 A4 B4 C5 D5 C5 B4 A4 G4', bpm:60, meta:100 }],
+    prova:{ t:'Sol a Ré e volta', tipo:'notas', tab:'G4 A4 B4 C5 D5 C5 B4 A4 G4', bpm:65, cents:35 } },
+  { id:'f3', t:'Mão direita: Mi, Ré e Dó graves', meta:'tapar todos os furos sem vazar',
+    teoria:['As graves pedem todos os furos bem tapados e sopro bem leve. Se guinchar, algum furo está vazando ou o sopro está forte.','Fá: no dedilhado barroco é 0 1 2 3 4 6 7; no germânico, 0 1 2 3 4.'],
+    quiz:[['Se a nota grave guincha, o mais provável é…',['furo vazando ou sopro forte','flauta quebrada'],0]],
+    ex:[{ id:'e1', t:'Escala de Dó descendo', tipo:'tab', tab:'C5 B4 A4 G4 F4 E4 D4 C4', bpm:55 },{ id:'e2', t:'Graves', tipo:'tab', tab:'G4 F4 E4 D4 C4 D4 E4 F4 G4', bpm:50 }],
+    prova:{ t:'Escala de Dó, subindo e descendo', tipo:'notas', tab:'C4 D4 E4 F4 G4 A4 B4 C5 B4 A4 G4 F4 E4 D4 C4', bpm:60, cents:35 } },
+  { id:'f4', t:'Primeiras melodias', meta:'melodias inteiras em Sol',
+    teoria:['Com Sol, Lá, Si, Dó, Ré e Mi já dá para tocar várias melodias. As duas aqui são de domínio público.'],
+    quiz:[['Antes de tocar uma melodia nova, ajuda…',['cantar e olhar o dedilhado','tocar rápido'],0]],
+    ex:[{ id:'e1', t:'Brilha, Brilha (em Sol)', tipo:'tab', tab:'G4 G4 D5 D5 E5 E5 D5\nC5 C5 B4 B4 A4 A4 G4', bpm:70 },{ id:'e2', t:'Ode à Alegria (em Sol)', tipo:'tab', tab:'B4 B4 C5 D5 D5 C5 B4 A4 G4 G4 A4 B4 B4 A4 A4', bpm:80 }],
+    prova:{ t:'Ode à Alegria (primeira frase)', tipo:'notas', tab:'B4 B4 C5 D5 D5 C5 B4 A4 G4 G4 A4 B4 B4 A4 A4', bpm:80, cents:35 } },
+  { id:'f5', t:'Fá# e a escala de Sol', meta:'o primeiro sustenido',
+    teoria:['Fá# grave (F#4): polegar + 1 2 3 + 5 6. Na escala de Sol, todo Fá vira Fá#.','O Fá# agudo (F#5) é com meio polegar: 1 2 3 + 5.'],
+    quiz:[['Na escala de Sol, o Fá vira…',['Fá#','Fá♭','Mi'],0]],
+    ex:[{ id:'e1', t:'Escala de Sol (grave)', tipo:'tab', tab:'D4 E4 F#4 G4 A4 B4 C5 D5', bpm:55 },{ id:'e2', t:'Escala de Sol (uma oitava)', tipo:'tab', tab:'G4 A4 B4 C5 D5 E5 F#5 G5', bpm:55 }],
+    prova:{ t:'Escala de Sol, uma oitava', tipo:'notas', tab:'G4 A4 B4 C5 D5 E5 F#5 G5 F#5 E5 D5 C5 B4 A4 G4', bpm:60, cents:35 } },
+  { id:'f6', t:'Agudas e articulação', meta:'meio polegar e "tu-du" limpos',
+    teoria:['As agudas (Mi a Lá de cima) usam o meio polegar: uma frestinha no furo de trás, dobrando a ponta do polegar.','Articulação: "tu" para notas separadas, "du" para ligar mais suave, e só um "tu" no começo das ligaduras.'],
+    quiz:[['O meio polegar é…',['tirar o polegar todo','deixar uma frestinha no furo de trás'],1]],
+    ex:[{ id:'e1', t:'Agudas', tipo:'tab', tab:'D5 E5 F5 G5 A5 G5 F5 E5 D5', bpm:50 }],
+    prova:{ t:'Agudas e articulação, gravado', tipo:'auto', txt:'Grave o exercício das agudas duas vezes: uma com "tu" em cada nota, outra ligado. Ouça.', chk:['As agudas saíram sem guinchar','No "tu", as notas ficaram separadas e iguais','No ligado, não houve buraco entre as notas','O sopro não ficou forte demais'] } } ]};
+
+var INS_KEYS={ kalimba:{ s:'kbSongs', e:'kbExs', ss:function(){ return KB_SONGS; }, es:function(){ return KB_EXS; }, te:function(){ return KB_TEORIA; }, lk:'kbLesson' }, violino:{ s:'vlSongs', e:'vlExs', ss:function(){ return VL_SONGS; }, es:function(){ return VL_EXS; }, te:function(){ return VL_TEORIA; }, lk:'vlLesson' }, flauta:{ s:'fdSongs', e:'fdExs', ss:function(){ return FD_SONGS; }, es:function(){ return FD_EXS; }, te:function(){ return FD_TEORIA; }, lk:'fdLesson' } };
 function insHoje(kind){
-  var cfg=INS_CFG[kind], cid=kind, c=CURSOS[cid], st=curSt(cid), m=c&&c.mods[st.m], songKey=kind==='kalimba'?'kbSongs':'vlSongs', exKey=kind==='kalimba'?'kbExs':'vlExs';
+  var cfg=INS_CFG[kind], cid=kind, c=CURSOS[cid], st=curSt(cid), m=c&&c.mods[st.m], songKey=INS_KEYS[kind].s, exKey=INS_KEYS[kind].e;
   var foco=(S[exKey]||[]).concat(S[songKey]||[]).filter(function(x){ return x.star || x.st==='praticando'; });
   var out=[ el('section',{class:'sec'},[ el('div',{class:'hj-h'},[el('h2',{text:cfg.t+' · hoje'}), el('span',{class:'dim small',text:cfg.sub})]),
     m ? el('button',{type:'button',class:'cur-item now',onclick:function(){ S.insSeg[kind]='curso'; (S.crsMod||(S.crsMod={}))[cid]=st.m; save(); render(); window.scrollTo(0,0); }},[
@@ -4413,11 +4504,13 @@ function insHoje(kind){
 }
 function viewIns(kind){ S.insSeg=S.insSeg||{}; var seg=S.insSeg[kind]||'hoje';
   if(seg==='hoje') return insHoje(kind);
-  if(seg==='musicas') return insList(kind, kind==='kalimba'?'kbSongs':'vlSongs', kind==='kalimba'?KB_SONGS:VL_SONGS, 'm');
-  if(seg==='exercicios') return insList(kind, kind==='kalimba'?'kbExs':'vlExs', kind==='kalimba'?KB_EXS:VL_EXS, 'ex');
+  var K=INS_KEYS[kind];
+  if(seg==='musicas') return insList(kind, K.s, K.ss(), 'm');
+  if(seg==='exercicios') return insList(kind, K.e, K.es(), 'ex');
+  if(seg==='dedilhado') return viewFdDedilhado();
   if(seg==='mapa') return viewKbMapa();
   if(seg==='afinador') return viewVlAfinador();
-  if(seg==='teoria') return courseView(kind==='kalimba'?KB_TEORIA:VL_TEORIA,{ title:'Teoria · '+INS_CFG[kind].t, key:kind==='kalimba'?'kbLesson':'vlLesson', sub:'Cada lição tem perguntas de fixação.' });
+  if(seg==='teoria') return courseView(K.te(),{ title:'Teoria · '+INS_CFG[kind].t, key:K.lk, sub:'Cada lição tem perguntas de fixação.' });
   if(seg==='curso') return viewCurso(kind);
   return insHoje(kind); }
 function goIns(kind){ if(S.tab!==kind){ if(!isAux(S.tab) && area()==='gaita') S.gback=S.tab; S.back=kind; S.tab=kind; save(); stopPlay(); Groove.stop(); render(); window.scrollTo(0,0); } }
@@ -4536,7 +4629,7 @@ CURSOS.violino={ t:'Curso de violino', ins:'violino', kind:'violino', intro:'Do 
 
 /* ---------- 20/12: seletor de instrumento ---------- */
 var DR_TABS=[['hoje','Hoje','hoje'],['musicas','Músicas','musicas'],['exercicios','Exercícios','exercicios'],['teoria','Teoria','teoria'],['curso','Curso','curso']];
-var INSTR=[['gaita','Gaita',function(){ goGaita(); }],['cajon','Cajon',function(){ goCajon(); }],['bateria','Bateria',function(){ goBateria(); }],['kalimba','Kalimba',function(){ goIns('kalimba'); }],['violino','Violino',function(){ goIns('violino'); }]];
+var INSTR=[['gaita','Gaita',function(){ goGaita(); }],['cajon','Cajon',function(){ goCajon(); }],['bateria','Bateria',function(){ goBateria(); }],['kalimba','Kalimba',function(){ goIns('kalimba'); }],['violino','Violino',function(){ goIns('violino'); }],['flauta','Flauta doce',function(){ goIns('flauta'); }]];
 function insPop(btn){
   var old=document.getElementById('insPop'); if(old){ old.__close(); return; }
   var pop, ar=area(), out=function(e){ if(!pop.contains(e.target) && !btn.contains(e.target)) close(); }, esc=function(e){ if(e.key==='Escape'){ close(); btn.focus(); } };
@@ -6215,7 +6308,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 81 (20/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 82 (20/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -6898,6 +6991,7 @@ function viewMetronomo(){
 
 /* ---------- casca ---------- */
 var ICON={
+  dedilhado:'<path d="M10 2h4v20h-4z"/><circle cx="12" cy="7" r=".9"/><circle cx="12" cy="11" r=".9"/><circle cx="12" cy="15" r=".9"/>',
   afinador:'<path d="M9 3v7a3 3 0 0 0 6 0V3"/><path d="M12 13v8"/><path d="M9 21h6"/>',
   curso:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/><path d="M22 9v6"/>',
   hoje:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/>',
@@ -6913,9 +7007,9 @@ var ICON={
 };
 function icon(name){ var s=document.createElementNS('http://www.w3.org/2000/svg','svg'); s.setAttribute('viewBox','0 0 24 24'); s.setAttribute('class','ic'); s.setAttribute('aria-hidden','true'); s.innerHTML=ICON[name]; return s; }
 var TABS=[['hoje','Hoje'],['musicas','Músicas'],['exercicios','Exercícios'],['gaita','Mapa'],['teoria','Teoria'],['curso','Curso']];
-var VIEWS={ kalimba:function(){ return viewIns('kalimba'); }, violino:function(){ return viewIns('violino'); }, curso:function(){ var cid=S.crsGaita||(S.harp.type==='crom'?'crom':'diat'); return [el('section',{class:'sec'},[el('div',{class:'segm',role:'group','aria-label':'Curso',style:'max-width:420px'},[['diat','Diatônica'],['crom','Cromática']].map(function(o){ return el('button',{type:'button','aria-pressed':cid===o[0]?'true':'false',text:o[1],onclick:function(){ S.crsGaita=o[0]; save(); render(true); }}); }))])].concat(viewCurso(cid)); }, bateria:viewBateria, hoje:viewHoje, gaita:viewGaita, escalas:viewEscalas, exercicios:viewExercicios, musicas:viewMusicas, caderno:viewHoje, cajon:viewCajon, importar:viewImportar, rep:viewRep, transpor:viewTranspor, teoria:viewTeoria, metronomo:viewMetronomo, ajustes:viewAjustes, ficha:viewFicha, palco:viewPalco };
+var VIEWS={ flauta:function(){ return viewIns('flauta'); }, kalimba:function(){ return viewIns('kalimba'); }, violino:function(){ return viewIns('violino'); }, curso:function(){ var cid=S.crsGaita||(S.harp.type==='crom'?'crom':'diat'); return [el('section',{class:'sec'},[el('div',{class:'segm',role:'group','aria-label':'Curso',style:'max-width:420px'},[['diat','Diatônica'],['crom','Cromática']].map(function(o){ return el('button',{type:'button','aria-pressed':cid===o[0]?'true':'false',text:o[1],onclick:function(){ S.crsGaita=o[0]; save(); render(true); }}); }))])].concat(viewCurso(cid)); }, bateria:viewBateria, hoje:viewHoje, gaita:viewGaita, escalas:viewEscalas, exercicios:viewExercicios, musicas:viewMusicas, caderno:viewHoje, cajon:viewCajon, importar:viewImportar, rep:viewRep, transpor:viewTranspor, teoria:viewTeoria, metronomo:viewMetronomo, ajustes:viewAjustes, ficha:viewFicha, palco:viewPalco };
 function isAux(t){ return t==='metronomo' || t==='ajustes' || t==='cajon' || t==='importar' || t==='rep' || t==='ficha' || t==='palco'; }
-function area(){ var aux=(S.tab==='metronomo'||S.tab==='ajustes'); if(S.tab==='rep' || S.tab==='importar' || S.tab==='ficha' || S.tab==='palco' || (S.back==='rep' && aux)) return 'rep'; if(S.tab==='cajon' || (S.back==='cajon' && aux)) return 'cajon'; if(S.tab==='bateria' || (S.back==='bateria' && aux)) return 'bateria'; if(S.tab==='kalimba' || (S.back==='kalimba' && aux)) return 'kalimba'; if(S.tab==='violino' || (S.back==='violino' && aux)) return 'violino'; return 'gaita'; }
+function area(){ var aux=(S.tab==='metronomo'||S.tab==='ajustes'); if(S.tab==='rep' || S.tab==='importar' || S.tab==='ficha' || S.tab==='palco' || (S.back==='rep' && aux)) return 'rep'; if(S.tab==='cajon' || (S.back==='cajon' && aux)) return 'cajon'; if(S.tab==='bateria' || (S.back==='bateria' && aux)) return 'bateria'; if(S.tab==='kalimba' || (S.back==='kalimba' && aux)) return 'kalimba'; if(S.tab==='violino' || (S.back==='violino' && aux)) return 'violino'; if(S.tab==='flauta' || (S.back==='flauta' && aux)) return 'flauta'; return 'gaita'; }
 function openAux(name){ if(S.tab===name){ S.tab=(S.back && S.back!==name)?S.back:'gaita'; } else { if(!isAux(S.tab) || ((S.tab==='cajon'||S.tab==='rep') && name!==S.tab)) S.back=S.tab; S.tab=name; } save(); stopPlay(); render(); window.scrollTo(0,0); }
 function goCajon(){ if(S.tab!=='cajon'){ if(!isAux(S.tab) && area()==='gaita') S.gback=S.tab; S.back='cajon'; S.tab='cajon'; save(); stopPlay(); render(); window.scrollTo(0,0); } }
 function goBateria(){ if(S.tab!=='bateria'){ if(!isAux(S.tab) && area()==='gaita') S.gback=S.tab; S.back='bateria'; S.tab='bateria'; save(); stopPlay(); Groove.stop(); render(); window.scrollTo(0,0); } }
@@ -6935,6 +7029,18 @@ var THEMES=[
   { id:'inspira', n:'Inspiração',         k:'escuro', bg:'#0D1C23', card:'#14272F', a:'#98C0B7', b:'#F1EAD0' },
   { id:'cinza',   n:'Cinza suave',        k:'claro',  bg:'#E6E6E3', card:'#F6F6F4', a:'#4A4A4A', b:'#9A9A97' },
   { id:'carvao',  n:'Carvão suave',       k:'escuro', bg:'#1F1F1F', card:'#282828', a:'#D9D9D6', b:'#7A7A7A' }];
+/* 20/12: cada instrumento com a sua cor, derivada da cor do tema (mesma saturação e luminosidade, outro matiz) */
+var INS_HUE={ bateria:100, kalimba:45, violino:160, flauta:215 };
+function hexHsl(h){ var r=parseInt(h.slice(1,3),16)/255, g=parseInt(h.slice(3,5),16)/255, b=parseInt(h.slice(5,7),16)/255, mx=Math.max(r,g,b), mn=Math.min(r,g,b), l=(mx+mn)/2, s=0, hh=0;
+  if(mx!==mn){ var d=mx-mn; s=l>0.5?d/(2-mx-mn):d/(mx+mn); hh=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4; hh*=60; } return [hh,s,l]; }
+function hsl(h,s,l){ return 'hsl('+Math.round(((h%360)+360)%360)+','+Math.round(s*100)+'%,'+Math.round(l*100)+'%)'; }
+function insSkin(ar){ var d=document.documentElement, props=['--p','--pc','--on-pc','--on-p'];
+  if(!INS_HUE.hasOwnProperty(ar)){ props.forEach(function(k){ d.style.removeProperty(k); }); return; }
+  var t=themeById(S.theme), x=hexHsl(t.a), h=x[0]+INS_HUE[ar], s=Math.max(0.28,Math.min(0.6,x[1])), dark=t.k==='escuro';
+  d.style.setProperty('--p', hsl(h,s,dark?Math.max(0.6,x[2]):Math.min(0.42,x[2])));
+  d.style.setProperty('--on-p', dark?'#14110d':'#ffffff');
+  d.style.setProperty('--pc', hsl(h,s*0.55,dark?0.24:0.87));
+  d.style.setProperty('--on-pc', hsl(h,s*0.7,dark?0.86:0.22)); }
 function themeById(id){ var r=THEMES[0]; THEMES.forEach(function(t){ if(t.id===id) r=t; }); return r; }
 function applyTheme(){ var t=themeById(S.theme), d=document.documentElement;
   d.setAttribute('data-th',t.id); if(t.k==='escuro') d.setAttribute('data-dark',''); else d.removeAttribute('data-dark');
@@ -6956,6 +7062,7 @@ function render(keepFocus){
   cleanup.forEach(function(f){ try{ f(); }catch(e){} }); cleanup=[];
   var act=document.activeElement, fid=act&&act.id, ss=act&&act.selectionStart, y=window.scrollY;
   var ar=area(), cj=ar==='cajon', rp=ar==='rep';
+  insSkin(ar);
   if(ar!=='gaita') document.documentElement.setAttribute('data-skin',ar); else document.documentElement.removeAttribute('data-skin');
   var hb=document.getElementById('harpbar'); hb.textContent='';
   var insAtual=INSTR.filter(function(x){ return x[0]===(rp?(S.repIns||'gaita'):ar); })[0]||INSTR[0];
@@ -6971,7 +7078,7 @@ function render(keepFocus){
   }
   ['tabs','tabsBottom'].forEach(function(id){ var tb=document.getElementById(id); tb.textContent=''; tb.style.setProperty('--nt',cj?CJ_TABS.length:TABS.length);
     if(rp) return;
-    if(ar==='kalimba' || ar==='violino'){ var IC=INS_CFG[ar]; S.insSeg=S.insSeg||{}; tb.style.setProperty('--nt',IC.tabs.length); IC.tabs.forEach(function(t){ tb.appendChild(el('button',{type:'button',role:'tab','aria-selected':(S.insSeg[ar]||'hoje')===t[0]?'true':'false',onclick:function(){ READER=false; S.insSeg[ar]=t[0]; S.tab=ar; S.back=ar; save(); stopPlay(); Groove.stop(); render(); window.scrollTo(0,0); }},[icon(t[2]),el('span',{text:t[1]})])); }); return; }
+    if(INS_CFG[ar]){ var IC=INS_CFG[ar]; S.insSeg=S.insSeg||{}; tb.style.setProperty('--nt',IC.tabs.length); IC.tabs.forEach(function(t){ tb.appendChild(el('button',{type:'button',role:'tab','aria-selected':(S.insSeg[ar]||'hoje')===t[0]?'true':'false',onclick:function(){ READER=false; S.insSeg[ar]=t[0]; S.tab=ar; S.back=ar; save(); stopPlay(); Groove.stop(); render(); window.scrollTo(0,0); }},[icon(t[2]),el('span',{text:t[1]})])); }); return; }
     if(ar==='bateria'){ tb.style.setProperty('--nt',DR_TABS.length); DR_TABS.forEach(function(t){ tb.appendChild(el('button',{type:'button',role:'tab','aria-selected':((S.drSeg==='levada'||S.drSeg==='rud')?'exercicios':(S.drSeg||'hoje'))===t[0]?'true':'false',onclick:function(){ READER=false; S.drSeg=t[0]; S.drEdit=null; S.tab='bateria'; S.back='bateria'; save(); stopPlay(); Groove.stop(); render(); window.scrollTo(0,0); }},[icon(t[2]),el('span',{text:t[1]})])); }); return; }
     if(cj) CJ_TABS.forEach(function(t){ tb.appendChild(el('button',{type:'button',role:'tab','aria-selected':(S.tab==='cajon' && (S.cjTab||'musicas')===t[0])?'true':'false',onclick:function(){ READER=false; S.cjTab=t[0]; S.tab='cajon'; S.back='cajon'; save(); stopPlay(); render(); window.scrollTo(0,0); try{ history.replaceState(null,'','#cajon'); }catch(e){} }},[icon(t[0]),el('span',{text:t[1]})])); });
     else TABS.forEach(function(t){ tb.appendChild(el('button',{type:'button',role:'tab','aria-selected':S.tab===t[0]?'true':'false',onclick:function(){ READER=false; S.tab=t[0]; S.back=t[0]; save(); stopPlay(); render(); window.scrollTo(0,0); try{ history.replaceState(null,'','#'+t[0]); }catch(e){} }},[icon(t[0]),el('span',{text:t[1]})])); }); });
@@ -6983,7 +7090,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=81;
+var APP_VER=82;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
