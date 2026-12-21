@@ -3890,13 +3890,14 @@ WID.abrirCjExercicios=function(){ return el('div',{class:'row'},[el('button',{cl
 WID.abrirCjMusicas=function(){ return el('div',{class:'row'},[el('button',{class:'btn',type:'button',text:'Abrir as músicas de cajon',onclick:function(){ S.cjTab='musicas'; go('cajon'); }})]); };
 
 /* ===================== 20/12: CURSOS — motor de módulos com liberação por prova =====================
-   Cada módulo: teoria curta + quiz (≥80%) + exercícios com escada de bpm + prova prática.
+   Cada módulo: teoria curta + quiz (≥90%; até 21/12 era 80%) + exercícios com escada de bpm + prova prática.
    O próximo módulo só abre com o quiz feito e a prova aprovada DUAS VEZES (21/12: não precisa ser em dias diferentes).
    Provas: 'tempo' (microfone mede o ataque contra o clique), 'notas' (microfone confere nota e afinação, com tempo-limite),
            'auto' (você grava, ouve e marca o checklist). Revisão: as provas dos 2 módulos anteriores ficam para praticar. */
 var CURSOS={};
 function curSt(cid){ var all=S.crs||(S.crs={}); return all[cid]||(all[cid]={ m:0, q:{}, p:{}, ex:{}, last:{} }); }
-function curDone(cid, mi){ var c=CURSOS[cid], m=c.mods[mi], st=curSt(cid); return (st.q[m.id]||0)>=80 && (st.p[m.id]||[]).length>=2; }
+var CUR_QUIZ=90;
+function curDone(cid, mi){ var c=CURSOS[cid], m=c.mods[mi], st=curSt(cid); return (st.q[m.id]||0)>=CUR_QUIZ && (st.p[m.id]||[]).length>=2; }
 function curPassProva(cid, m){ var st=curSt(cid), d=today(), arr=st.p[m.id]||(st.p[m.id]=[]); arr.push(d);
   var c=CURSOS[cid], mi=c.mods.indexOf(m); if(curDone(cid,mi) && st.m===mi && mi<c.mods.length-1) st.m=mi+1; save(); }
 function curCheckUnlock(cid, mi){ var st=curSt(cid), c=CURSOS[cid]; if(curDone(cid,mi) && st.m===mi && mi<c.mods.length-1){ st.m=mi+1; save(); return true; } return false; }
@@ -3912,7 +3913,7 @@ function curQuiz(cid, m){
     var all=m.quiz.every(function(q,qi){ return ans[qi]!=null; });
     if(!res) box.appendChild(el('button',{class:'btn pri',type:'button',disabled:!all,text:'Corrigir',onclick:function(){ var ok=0; m.quiz.forEach(function(q,qi){ if(ans[qi]===q[2]) ok++; }); var pct=Math.round(100*ok/m.quiz.length);
       st.q[m.id]=Math.max(st.q[m.id]||0,pct); curCheckUnlock(cid,CURSOS[cid].mods.indexOf(m)); save(); paint(pct); }}));
-    else box.appendChild(el('div',{class:'row'},[el('b',{text:res+'% · '+(res>=80?'aprovado ✓':'precisa de 80% — releia a teoria e tente de novo')}), el('button',{class:'btn ghost sm',type:'button',text:'Refazer',onclick:function(){ ans={}; paint(); }})]));
+    else box.appendChild(el('div',{class:'row'},[el('b',{text:res+'% · '+(res>=CUR_QUIZ?'aprovado ✓':'precisa de '+CUR_QUIZ+'% — releia a teoria e tente de novo')}), el('button',{class:'btn ghost sm',type:'button',text:'Refazer',onclick:function(){ ans={}; paint(); }})]));
   };
   paint(); out.appendChild(box); return out;
 }
@@ -3933,7 +3934,8 @@ function tempoScore(exp, hits, tol){ var used={}, ok=0, devs=[];
   return { pct:exp.length?Math.round(100*ok/exp.length):0, ok:ok, n:exp.length, extra:extra, mean:mean, abs:absm }; }
 /* prova/exercício de tempo: g = grade (bateria: {l:{...}} · cajon: {p:'...'}), toca só o clique; você toca junto */
 function tempoBox(g, cfg, onResult){
-  var bpm=cfg.bpm||80, comp=cfg.comp||4, min=cfg.min||80, tol=S.tolMs||70, run=false;
+  /* 21/12: provas mais desafiadoras: +15% de andamento, 50% mais compassos, mínimo de 85% (75→80 nos ímpares) e tolerância de ±60 ms */
+  var r5=function(v){ return Math.round(v/5)*5; }, bpm=r5((cfg.bpm||80)*1.15), comp=Math.max(8,Math.round((cfg.comp||4)*1.5)), min=Math.max(cfg.min||80, (cfg.min||80)<80?80:85), tol=S.tolMs||60, run=false;
   var n=(g.beats||4)*(g.div||4), dots=''; while(dots.length<n) dots+='.';
   var hasNote=function(j){ if(g.l) return DR_LANES.some(function(L){ return L[0]!=='m' && drLane(g,L[0]).charAt(j)!=='.'; }); return String(g.p||'').replace(/\|/g,'').charAt(j%Math.max(1,String(g.p||'').replace(/\|/g,'').length))!=='.' ; };
   var txt=el('p',{class:'mtxt',text:'Toque junto com o clique: '+comp+' compassos a '+bpm+' bpm, depois da contagem. Precisa de '+min+'% das notas no tempo (±'+tol+' ms).'});
@@ -3966,7 +3968,7 @@ function curCalibBtn(){
 /* prova de notas (gaita, kalimba, violino): sequência inteira, afinada, dentro do tempo-limite */
 function notasBox(cfg, onResult){
   var harp=cfg.harp||harpObj(S.harp), ctx=cfg.ctx||harpCtx(S.harp), parsed=cfg.parsed||C.parseTab(cfg.tab,harp), seq=C.tabSequence(parsed), te=tabElement(parsed,ctx);
-  var lim=cfg.seg||Math.round(seq.length*60/(cfg.bpm||60)*1.6+4), maxc=cfg.cents||30;
+  var lim=cfg.seg||Math.round(seq.length*60/(cfg.bpm||60)*1.25+3), maxc=Math.max(20,(cfg.cents||30)-8);
   var hl=function(i){ Object.keys(te.els).forEach(function(k){ te.els[k].classList.remove('cur'); }); if(i>=0 && seq[i]){ var b=te.els[seq[i].line+':'+seq[i].item]; if(b) b.classList.add('cur'); } };
   var res=el('p',{class:'mtxt',text:'A sequência inteira em até '+lim+' s, com desvio médio de até '+maxc+' cents.'});
   return el('div',{},[ el('div',{class:'sheet'},[te]), res,
@@ -3997,9 +3999,9 @@ function curPratica(cid, m, x, isProva){
   var st=curSt(cid), key=m.id+':'+(x.id||x.t);
   var onRes=function(ok,s){ if(!isProva) return; st.last[m.id]={ d:today(), ok:ok, s:s&&s.pct!=null?s.pct:null }; if(ok){ curPassProva(cid,m); toast((st.p[m.id]||[]).length>=2?'Prova aprovada pela 2ª vez ✓':'Prova aprovada (1 de 2). Faça mais uma vez para liberar.'); setTimeout(function(){ render(true); }, 2500); } save(); };
   var hs=CURSOS[cid].harpOf?CURSOS[cid].harpOf():S.harp;
-  var body; if(x.g && x.bpm){ x.g=Object.assign({},x.g); x.g.bpm=isProva?x.bpm:(st.ex[key]||x.bpm); }
+  var body; if(x.g && x.bpm){ x.g=Object.assign({},x.g); x.g.bpm=isProva?Math.round(x.bpm*1.15/5)*5:(st.ex[key]||x.bpm); }
   if(x.tipo==='tempo'){ body=[ x.g.l ? drBox(x.g,{ro:true,titulo:'Ouça a levada'}) : grooveBox(x.g,{ title:'Ouça a levada', bpm:x.bpm }), tempoBox(x.g,{ bpm:x.bpm, comp:x.comp, min:x.min }, onRes) ]; }
-  else if(x.tipo==='notas' && CURSOS[cid].kind){ var ip=insSeq(CURSOS[cid].kind,x.tab), isv=insSeqEl(CURSOS[cid].kind,ip), lim=x.seg||Math.round(ip.seq.length*60/(x.bpm||60)*1.6+4), maxc=x.cents||30, res=el('p',{class:'mtxt',text:'A sequência inteira em até '+lim+' s, com desvio médio de até '+maxc+' cents.'});
+  else if(x.tipo==='notas' && CURSOS[cid].kind){ var ip=insSeq(CURSOS[cid].kind,x.tab), isv=insSeqEl(CURSOS[cid].kind,ip), lim=x.seg||Math.round(ip.seq.length*60/(x.bpm||60)*1.25+3), maxc=Math.max(20,(x.cents||30)-8), res=el('p',{class:'mtxt',text:'A sequência inteira em até '+lim+' s, com desvio médio de até '+maxc+' cents.'});
     body=[ isv, res, insPractice(CURSOS[cid].kind, ip.seq, function(i){ isv.hl(i); }, { onDone:function(sec,avg){ var ok=sec<=lim && avg<=maxc; res.innerHTML=''; res.appendChild(el('b',{text:(ok?'✓ Passou: ':'✗ Ainda não: ')+Math.round(sec)+' s, desvio de '+Math.round(avg)+' cents'})); onRes(ok,{}); } }) ]; }
   else if(x.tipo==='tab' && CURSOS[cid].kind){ body=[ insTabBox(CURSOS[cid].kind, x.tab, x.bpm, key) ]; }
   else if(x.tipo==='notas'){ body=[ notasBox(Object.assign({},x,{ harp:harpObj(hs), ctx:harpCtx(hs) }), onRes) ]; }
@@ -4019,7 +4021,7 @@ function curPratica(cid, m, x, isProva){
 function curModView(cid, mi){
   var c=CURSOS[cid], m=c.mods[mi], st=curSt(cid), passes=(st.p[m.id]||[]), q=st.q[m.id]||0, done=curDone(cid,mi);
   var status=el('div',{class:'cur-status'},[
-    el('span',{class:'cur-pill'+(q>=80?' ok':''),text:'Quiz '+(q>=80?'✓ '+q+'%':q?q+'%':'pendente')}),
+    el('span',{class:'cur-pill'+(q>=CUR_QUIZ?' ok':''),text:'Quiz '+(q>=CUR_QUIZ?'✓ '+q+'%':q?q+'%':'pendente')}),
     el('span',{class:'cur-pill'+(passes.length>=2?' ok':''),text:'Prova '+Math.min(2,passes.length)+'/2'+(passes.length===1?' · falta mais 1':'')}),
     done?el('span',{class:'cur-pill ok',text:mi<c.mods.length-1?'✓ Próximo módulo liberado':'✓ Curso concluído'}):null ]);
   var rev=[]; for(var k=Math.max(0,mi-2);k<mi;k++){ var pm=c.mods[k]; if(pm.prova) rev.push(curPratica(cid,pm,Object.assign({},pm.prova,{t:'Revisão · módulo '+(k+1)+': '+pm.prova.t}),false)); }
@@ -4036,7 +4038,7 @@ function curList(cid){
   var c=CURSOS[cid], st=curSt(cid);
   if(!c) return [el('section',{class:'sec'},[el('p',{text:'Curso em preparação.'})])];
   return [ el('section',{class:'sec'},[ el('h2',{text:c.t}), c.intro?el('p',{text:c.intro}):null,
-    el('p',{class:'dim small',text:'Cada módulo: entender (com quiz), praticar e provar. O próximo abre quando o quiz tem 80% e a prova passa duas vezes.'}),
+    el('p',{class:'dim small',text:'Cada módulo: entender (com quiz), praticar e provar. O próximo abre quando o quiz tem 90% e a prova passa duas vezes.'}),
     el('div',{class:'cur-list'},c.mods.map(function(m,i){ var lock=i>st.m, done=curDone(cid,i);
       return el('button',{type:'button',class:'cur-item'+(lock?' lock':'')+(done?' done':'')+(i===st.m&&!done?' now':''),disabled:lock,onclick:function(){ (S.crsMod||(S.crsMod={}))[cid]=i; save(); render(); window.scrollTo(0,0); }},[
         el('span',{class:'cur-n',text:done?'✓':lock?'🔒':String(i+1)}), el('span',{class:'two-t'},[el('b',{text:m.t}), el('small',{text:m.meta||''})]) ]); })) ]) ];
@@ -4856,7 +4858,78 @@ function drSeed(){ var r=function(s,n){ var o=''; while(o.length<n) o+=s; return
     { id:'dr-para', t:'Paradiddle simples', grp:'rud', beats:4, div:4, bpm:60, l:{ sn:r('>SSS',16), m:r('DEDDEDEE',16) }, n:'D E D D · E D E E, com acento na primeira nota de cada grupo. Depois, leve o acento para o chimbal e o resto para a caixa.' },
     { id:'dr-acento', t:'Acentos em semicolcheias', grp:'rud', beats:4, div:4, bpm:65, l:{ sn:'>SSSS>SSSS>SSSS>', m:r('DE',16) }, n:'Toques simples com um acento a cada 5 notas: o acento muda de mão e de lugar no tempo.' } ];
 }
-function drAll(){ if(!S.drGr){ S.drGr=drSeed(); } return S.drGr; }
+/* ===================== 21/12: biblioteca de levadas e rudimentos (bateria e cajon) ===================== */
+function drSeed2(){ var r=function(s,n){ var o=''; while(o.length<n) o+=s; return o.slice(0,n); }, z=function(n){ return r('.',n); };
+  var put=function(n,idx,ch,base){ var a=(base||z(n)).split(''); idx.forEach(function(i){ a[i]=ch; }); return a.join(''); };
+  var L=function(id,t,beats,div,bpm,l,n,grp){ return { id:id, t:t, grp:grp||'levada', beats:beats, div:div, bpm:bpm, l:l, n:n }; };
+  return [
+  L('dr2-balada','Balada',4,2,70,{ hh:r('x',8), sn:put(8,[2,6],'S'), bd:put(8,[0,5],'K') },'Chimbal em colcheias, bumbo no 1 e no "e" do 3. Toque leve e cheio.'),
+  L('dr2-halftime','Meio-tempo (half-time)',4,2,80,{ hh:r('x',8), sn:put(8,[4],'S'), bd:put(8,[0,3],'K') },'A caixa só no 3: a música parece andar na metade da velocidade.'),
+  L('dr2-punk','Punk / tempo dobrado',4,2,140,{ hh:r('x',8), sn:put(8,[1,3,5,7],'S'), bd:put(8,[0,2,4,6],'K') },'Bumbo em todos os tempos, caixa em todos os "e". Rápido e reto.'),
+  L('dr2-disco','Disco',4,2,110,{ hh:'xoxoxoxo', sn:put(8,[2,6],'S'), bd:put(8,[0,2,4,6],'K') },'Bumbo nos 4 tempos e chimbal abrindo em todos os "e".'),
+  L('dr2-four','Four on the floor (dance)',4,2,120,{ hh:'.x.x.x.x', sn:put(8,[2,6],'S'), bd:put(8,[0,2,4,6],'K') },'Bumbo nos 4 tempos e chimbal só no contratempo.'),
+  L('dr2-funk1','Funk em semicolcheias',4,4,90,{ hh:r('x',16), sn:put(16,[4,12],'S',put(16,[7,9,14],'g')), bd:put(16,[0,3,10],'K') },'Chimbal em semicolcheias, bumbo sincopado e fantasmas na caixa.'),
+  L('dr2-funk2','Funk sincopado',4,4,90,{ hh:put(16,[0,2,4,6,8,10,12,14],'x'), sn:put(16,[4,12],'S',put(16,[2,9,15],'g')), bd:put(16,[0,6,10],'K') },'Bumbo no 1, no "a" do 2 e no "e" do 3.'),
+  L('dr2-onedrop','Reggae one drop',4,2,75,{ hh:'x.x.x.x.', sn:put(8,[4],'S'), bd:put(8,[4],'K') },'Nada no 1: bumbo e caixa (no aro) juntos só no 3. O chimbal pode ganhar balanço de tercina.'),
+  L('dr2-bossa','Bossa nova (versão didática)',4,4,75,{ hh:put(16,[0,2,4,6,8,10,12,14],'x'), sn:put(16,[0,3,6,10,13],'S'), bd:'K..KK..KK..KK..K' },'Caixa no aro marcando o desenho da clave, bumbo "tum . . tum tum" e chimbal ou condução em colcheias.'),
+  L('dr2-samba','Samba (versão didática)',2,4,80,{ hh:r('x',8), sn:put(8,[2,5,7],'g'), bd:'K..KK..K' },'Em 2/4: bumbo imitando o surdo, forte no 2. Semicolcheias no chimbal e fantasmas na caixa.'),
+  L('dr2-baiao','Baião na bateria (versão didática)',2,4,85,{ hh:r('x',8), sn:put(8,[6],'S'), bd:put(8,[0,3],'K') },'Bumbo imitando a zabumba ("tum . . tum") e caixa no "e" do 2.'),
+  L('dr2-xote','Xote (versão didática)',2,4,90,{ hh:put(8,[0,2,4,6],'x'), sn:put(8,[2,6],'S'), bd:put(8,[0,3,4],'K') },'Balanço de forró mais cadenciado.'),
+  L('dr2-valsa','Valsa (3/4)',3,2,120,{ hh:r('x',6), sn:put(6,[2,4],'S'), bd:put(6,[0],'K') },'Bumbo no 1, caixa no 2 e no 3.'),
+  L('dr2-68','Balada em 6/8',2,3,60,{ hh:r('x',6), sn:put(6,[3],'S'), bd:put(6,[0,5],'K') },'Dois grupos de três: apoio no 1 e no 4.'),
+  L('dr2-swing','Swing (condução de jazz)',4,3,120,{ hh:'x..x.xx..x.x', bd:put(12,[0,3,6,9],'K') },'Condução "tin, tin-ti-tin" e bumbo bem leve nos 4 tempos (o "feathering").'),
+  L('dr2-hshuffle','Shuffle meio-tempo',4,3,75,{ hh:'x.xx.xx.xx.x', sn:put(12,[6],'S',put(12,[2,5,8,11],'g')), bd:put(12,[0,9],'K') },'Shuffle com a caixa só no 3 e fantasmas nas tercinas.'),
+  L('dr2-54','5/4 (3+2)',5,2,110,{ hh:put(10,[0,6],'X',r('x',10)), sn:put(10,[2,4,8],'S'), bd:put(10,[0,6],'K') },'Conte 1-2-3 1-2, com acento no começo de cada grupo.'),
+  L('dr2-78','7/8 (2+2+3)',7,2,140,{ hh:put(14,[0,4,8],'X',put(14,[2,6,10,12],'x')), sn:put(14,[2,6,12],'S'), bd:put(14,[0,4,8],'K') },'Grupos de 2+2+3, contando em colcheias.'),
+  L('dr2-r3','Toques triplos',4,3,60,{ sn:r('>SS',12), m:r('DDDEEE',12) },'Três notas por mão, em tercinas.','rud'),
+  L('dr2-r-dpara','Paradiddle duplo',4,3,60,{ sn:r('>SSSSS',12), m:r('DEDEDDEDEDEE',12) },'D E D E D D · E D E D E E, com acento no começo de cada grupo de seis.','rud'),
+  L('dr2-r-tpara','Paradiddle triplo',4,4,60,{ sn:r('>SSSSSSS',16), m:r('DEDEDEDDEDEDEDEE',16) },'D E D E D E D D · E D E D E D E E.','rud'),
+  L('dr2-r-pdd','Paradiddle-diddle',4,3,60,{ sn:r('>SSSSS',12), m:r('DEDDEE',12) },'D E D D E E: muito usado em viradas pelos tons.','rud'),
+  L('dr2-r-5','Rulo de 5 toques',4,4,60,{ sn:'SSSS>...SSSS>...', m:'DDEED...EEDDE...' },'Dois duplos e um toque acentuado: D D E E D (acento).','rud'),
+  L('dr2-r-6','Rulo de 6 toques',4,3,60,{ sn:r('>SSSS>',12), m:r('DEEDDE',12) },'D E E D D E, com acento na primeira e na última.','rud'),
+  L('dr2-r-flam','Flam alternado',4,2,60,{ sn:r('>.',8), m:r('D.E.',8) },'Cada acento é um flam: uma nota de enfeite bem baixa, da outra mão, um instante antes da principal. A mão principal alterna.','rud'),
+  L('dr2-r-flamtap','Flam tap',4,4,55,{ sn:r('>S',16), m:r('DDEE',16) },'Flam no acento, seguido de um toque baixo da mesma mão: (e)D D (d)E E.','rud'),
+  L('dr2-r-drag','Drag (arrasto)',4,2,60,{ sn:r('>.',8), m:r('D.E.',8) },'Como o flam, mas com duas notas de enfeite (um duplo bem baixo) antes do acento.','rud'),
+  L('dr2-r-acter','Acentos deslocados em tercinas',4,3,60,{ sn:'>SSS>SSS>SSS', m:r('DE',12) },'Toques simples em tercinas, com acento a cada 4 notas: o acento passeia pelo tempo.','rud'),
+  L('dr2-r-coord','Coordenação: ostinato de bumbo',4,4,60,{ sn:r('S',16), bd:put(16,[0,6,8,14],'K'), m:r('DE',16) },'Toques simples na caixa enquanto o bumbo faz um desenho fixo. Mãos e pé independentes.','rud') ];
+}
+function cjSeed2(){ var r=function(s,n){ var o=''; while(o.length<n) o+=s; return o.slice(0,n); };
+  var X=function(id,m,t,beats,div,bpm,p,h,n){ var o={ id:id, m:m, t:t, beats:beats, div:div, bpm:bpm, p:p, n:n||'' }; if(h) o.h=h; return o; };
+  var LV='Biblioteca · levadas', RD='Biblioteca · rudimentos';
+  return [
+  X('cb-pop',LV,'Pop básica',4,4,80,'G...A...G...A...',null,'Grave no 1 e no 3, agudo no 2 e no 4.'),
+  X('cb-pop2',LV,'Pop com grave no "e" do 3',4,4,80,'G...A...G.G.A...'),
+  X('cb-popf',LV,'Pop com fantasmas',4,4,75,'GffGAfffGfGfAfff',r('DE',16)),
+  X('cb-rock',LV,'Rock',4,2,100,'G.A.GGA.'),
+  X('cb-balada',LV,'Balada',4,4,65,'G...A..fG.f.A...'),
+  X('cb-funk',LV,'Funk',4,4,85,'G.fAf.GfffAfG.Af',r('DE',16),'Fantasmas em todas as semicolcheias livres.'),
+  X('cb-rumba',LV,'Rumba flamenca',4,2,100,'G.A..GA.',null,'O ritmo de onde o cajon ganhou fama no flamenco. Versão didática.'),
+  X('cb-reggae',LV,'Reggae (one drop)',4,2,75,'f.f.B.f.',null,'Nada forte no 1: o grave acentuado cai só no 3.'),
+  X('cb-shuffle',LV,'Shuffle',4,3,85,'G.fA.fG.fA.f',null,'O balanço do blues: só a 1ª e a 3ª nota de cada tercina.'),
+  X('cb-bossa',LV,'Bossa nova (versão didática)',4,4,75,'G..AG.A.G..GA.G.'),
+  X('cb-samba',LV,'Samba (versão didática)',2,4,80,'AffABffA',r('DE',8)),
+  X('cb-samba2',LV,'Samba com grave no 1 (versão didática)',2,4,80,'gffABffA',r('DE',8)),
+  X('cb-baiao',LV,'Baião',2,4,85,'G..G..A.'),
+  X('cb-xote',LV,'Xote (versão didática)',2,4,90,'G..AG.A.'),
+  X('cb-sreggae',LV,'Samba-reggae (versão didática)',4,4,90,'G..AG.A.G..AG.Af'),
+  X('cb-valsa',LV,'Valsa (3/4)',3,2,110,'G.A.A.'),
+  X('cb-68',LV,'6/8',2,3,60,'GfAGfA'),
+  X('cb-54',LV,'5/4 (3+2)',5,2,100,'G.AfA.G.Af'),
+  X('cb-78',LV,'7/8 (2+2+3)',7,2,130,'G.A.G.A.G.A.A.'),
+  X('cb-r-simples',RD,'Toques simples no agudo',4,4,70,r('A',16),r('DE',16)),
+  X('cb-r-duplos',RD,'Toques duplos',4,4,60,r('A',16),r('DDEE',16)),
+  X('cb-r-para',RD,'Paradiddle com grave no acento',4,4,60,r('GAAA',16),r('DEDDEDEE',16),'O grave marca a primeira nota de cada paradiddle.'),
+  X('cb-r-dpara',RD,'Paradiddle duplo',4,3,60,r('GAAAAA',12),r('DEDEDDEDEDEE',12)),
+  X('cb-r-ter',RD,'Tercinas com grave no tempo',4,3,70,r('GAA',12),r('DED',12)),
+  X('cb-r-5',RD,'Rulo de 5 toques',4,4,60,'AAAAG...AAAAG...','DDEED...EEDDE...'),
+  X('cb-r-6',RD,'Rulo de 6 toques',4,3,60,r('GAAAAG',12),r('DEEDDE',12)),
+  X('cb-r-fant',RD,'Agudo e fantasmas',4,4,65,r('Afff',16),r('DE',16),'Agudo forte no tempo, fantasmas quase sumindo.'),
+  X('cb-r-desl',RD,'Grave deslocado',4,4,65,'GAAAAGAAAAGAAAAG',r('DE',16),'Grave a cada 5 notas: ele passeia pelo tempo.') ];
+}
+
+function drAll(){ if(!S.drGr){ S.drGr=drSeed(); }
+  if((S.drSeedV||1)<2){ var have={}; S.drGr.forEach(function(g){ have[g.id]=1; }); drSeed2().forEach(function(g){ if(!have[g.id]) S.drGr.push(Object.assign({ u:Date.now() },g)); }); S.drSeedV=2; save(); }
+  return S.drGr; }
 function drLane(g,k){ var n=(g.beats||4)*(g.div||4), s=String((g.l||{})[k]||''); while(s.length<n) s+='.'; return s.slice(0,n); }
 var drNoise=null;
 function drBuf(){ var a=AC(); if(!drNoise || drNoise.sampleRate!==a.sampleRate){ var n=Math.floor(a.sampleRate*1.6), b=a.createBuffer(1,n,a.sampleRate), d=b.getChannelData(0); for(var i=0;i<n;i++) d[i]=Math.random()*2-1; drNoise=b; } return drNoise; }
@@ -6505,7 +6578,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 87 (21/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 88 (21/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -7287,7 +7360,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=87;
+var APP_VER=88;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
@@ -7308,6 +7381,8 @@ function init(){
   mm.querySelector('button').addEventListener('click',function(){ Metro.toggle(); if(S.tab==='metronomo') render(); });
   mm.querySelector('.mm-open').addEventListener('click',function(){ openAux('metronomo'); });
   if(!S.cjSongs) S.cjSongs=cjSeedSongs(); if(!S.cjEx) S.cjEx=cjSeedEx();
+  /* 21/12: biblioteca de levadas e rudimentos do cajon (entra uma vez; o que você apagar não volta) */
+  if(!S.cjLibV){ var hv={}; S.cjEx.forEach(function(x){ hv[x.id]=1; }); cjSeed2().forEach(function(x){ if(!hv[x.id] && !(S.del && S.del[x.id])) S.cjEx.push(Object.assign({ u:Date.now(), st:'a fazer', star:false },x)); }); S.cjLibV=1; }
   /* 21/12: escala cromática na flauta para quem já tinha a lista de exercícios */
   if(S.fdExs && !S.fdExs.some(function(x){ return /crom/i.test(x.t); })){ var fc=FD_EXS.filter(function(x){ return /crom/i.test(x.t); })[0]; if(fc) S.fdExs.push(Object.assign({ id:'fdExsCrom', u:Date.now(), st:'a tirar', n:'' }, fc)); }
   /* 12/12: tarefa da aula semanal — groove em 11/8 (3+3+3+2), tirado do vídeo da bateria e passado para o cajon. Chimbal = marcação (x) junto com a nota */
