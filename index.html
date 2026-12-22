@@ -4495,17 +4495,22 @@ function insList(kind, key, seeds, what){
   var add=el('div',{class:'row dr-new'},[nt, el('button',{class:'btn sm',type:'button',text:'+ Adicionar',onclick:function(){ var t=nt.value.trim(); if(!t) return; var id=key+Date.now(); list.push({ id:id, u:Date.now(), t:t, st:'a tirar', bpm:70, txt:'', n:'' }); S[key+'Open']=id; save(); render(true); }})]);
   var items=list.map(function(x){ var isOpen=open===x.id;
     var head=el('button',{type:'button',class:'cur-item'+(isOpen?' now':''),onclick:function(){ S[key+'Open']=isOpen?null:x.id; save(); render(true); }},[
-      el('span',{class:'cur-n',text:x.star?'★':x.st==='pronta'?'✓':x.st==='praticando'?'●':'○'}), el('span',{class:'two-t'},[el('b',{text:x.t}), el('small',{text:(DR_ST.filter(function(s){ return s[0]===x.st; })[0]||['',''])[1]+(x.bpm?' · '+x.bpm+' bpm':'')+(x.n?' · '+x.n.slice(0,60):'')})]) ]);
+      el('span',{class:'cur-n',text:x.star?'★':x.st==='pronta'?'✓':x.st==='praticando'?'●':'○'}), el('span',{class:'two-t'},[el('b',{text:x.t}), el('small',{text:(x.a?x.a+' · ':'')+(DR_ST.filter(function(s){ return s[0]===x.st; })[0]||['',''])[1]+(x.bpm?' · '+x.bpm+' bpm':'')+(x.n?' · '+x.n.slice(0,60):'')})]) ]);
     if(!isOpen) return head;
+    var tabHost=el('div'), paintTab=function(){ tabHost.textContent=''; tabHost.appendChild(x.txt ? insTabBox(kind, x.txt, x.bpm, key+':'+x.id) : el('p',{class:'dim small',text:'Sem notas ainda. Escreva abaixo.'})); }; paintTab();
+    var headT=function(){ var b=head.querySelector('b'), sm=head.querySelector('small'); if(b) b.textContent=x.t; if(sm) sm.textContent=(x.a?x.a+' · ':'')+(DR_ST.filter(function(s){ return s[0]===x.st; })[0]||['',''])[1]+(x.bpm?' · '+x.bpm+' bpm':'')+(x.n?' · '+x.n.slice(0,60):''); };
     return el('div',{class:'dr-song'},[ head,
       el('div',{class:'row iv-chips'},DR_ST.map(function(s){ return el('button',{type:'button',class:'oit-chip','aria-pressed':x.st===s[0]?'true':'false',text:s[1],onclick:function(){ x.st=s[0]; x.u=Date.now(); save(); render(true); }}); }).concat([el('button',{type:'button',class:'oit-chip','aria-pressed':x.star?'true':'false',text:x.star?'★ Em foco':'☆ Em foco',onclick:function(){ x.star=!x.star; x.u=Date.now(); save(); render(true); }})])),
-      x.txt ? insTabBox(kind, x.txt, x.bpm, key+':'+x.id) : el('p',{class:'dim small',text:'Sem notas ainda. Escreva abaixo.'}),
+      tabHost,
       anxBox(kind+':'+x.id),
-      el('details',{},[ el('summary',{text:'Editar notas e anotações'}), el('p',{class:'dim small',text:cfg.hint}),
-        el('textarea',{rows:4,placeholder:kind==='kalimba'?'Ex.: 1 1 5 5 6 6 5':'Ex.: D4 E4 F#4 G4 A4',text:x.txt||'',onchange:function(e){ x.txt=e.target.value; x.u=Date.now(); save(); render(true); }}),
-        el('label',{class:'small'},['bpm ', el('input',{type:'number',style:'max-width:90px',value:x.bpm||'',onchange:function(e){ x.bpm=+e.target.value||null; x.u=Date.now(); save(); render(true); }})]),
-        el('textarea',{rows:2,placeholder:'Anotações',text:x.n||'',onchange:function(e){ x.n=e.target.value; x.u=Date.now(); save(); }}),
-        el('button',{class:'btn ghost sm',type:'button',text:'Apagar',onclick:function(){ if(!confirm('Apagar "'+x.t+'"?')) return; S[key]=list.filter(function(y){ return y!==x; }); save(); render(true); }}) ]) ]); });
+      el('details',{class:'ins-edit',open:S[key+'EditOpen']===x.id,ontoggle:function(e){ S[key+'EditOpen']=e.target.open?x.id:null; }},[ el('summary',{text:'✏️ Editar: nome, notas, andamento e anotações'}),
+        field(what==='ex'?'Nome do exercício':'Nome da música', el('input',{type:'text',value:x.t||'',oninput:function(e){ x.t=e.target.value; x.u=Date.now(); headT(); save(); },onchange:function(e){ if(!String(x.t||'').trim()){ x.t='Sem nome'; e.target.value=x.t; headT(); } saveData(); }})),
+        what==='ex' ? null : field('Artista ou origem', el('input',{type:'text',value:x.a||'',placeholder:'opcional',onchange:function(e){ x.a=e.target.value.trim(); x.u=Date.now(); headT(); saveData(); }})),
+        el('p',{class:'dim small',text:cfg.hint}),
+        field('Notas', el('textarea',{rows:5,placeholder:kind==='kalimba'?'Ex.: 1 1 5 5 6 6 5':'Ex.: D4 E4 F#4 G4 A4',text:x.txt||'',onchange:function(e){ x.txt=e.target.value; x.u=Date.now(); paintTab(); saveData(); }})),
+        field('Andamento (bpm)', el('input',{type:'number',min:20,max:300,style:'max-width:110px',value:x.bpm||'',onchange:function(e){ x.bpm=+e.target.value||null; x.u=Date.now(); headT(); paintTab(); saveData(); }})),
+        field('Anotações', el('textarea',{rows:3,placeholder:'Forma, partes difíceis, de onde tirou…',text:x.n||'',onchange:function(e){ x.n=e.target.value; x.u=Date.now(); headT(); saveData(); }})),
+        el('button',{class:'btn ghost sm',type:'button',text:'Apagar',onclick:function(){ if(!confirm('Apagar "'+x.t+'"?')) return; S.del=S.del||{}; S.del[x.id]=Date.now(); S[key]=list.filter(function(y){ return y!==x; }); saveData(); render(true); }}) ]) ]); });
   return [ el('section',{class:'sec'},[ el('div',{class:'hj-h'},[el('h2',{text:(what==='ex'?'Exercícios':'Músicas')+' · '+cfg.t}), el('span',{class:'dim small',text:cfg.sub})]), add, insImport(kind,key) ]),
     el('section',{class:'sec'},[ list.length?el('div',{class:'cur-list'},items):el('p',{class:'dim',text:'Nada ainda.'}) ]) ];
 }
@@ -5067,6 +5072,7 @@ function drGrid(g, opt){
   var cur=-1; wrap.setNow=function(i){ if(cells[cur]) cells[cur].forEach(function(c){ c.classList.remove('now'); }); cur=i; if(cells[i]) cells[i].forEach(function(c){ c.classList.add('now'); }); };
   return el('div',{class:'dr-scroll'},[wrap]);
 }
+function drResize(g, beats, div){ var oldN=(g.beats||4)*(g.div||4), n=beats*div; g.l=g.l||{}; Object.keys(g.l).forEach(function(k){ var s=g.l[k]||'', out=''; for(var i=0;i<n;i++){ var src=(div===(g.div||4))?i:Math.round(i*(g.div||4)/div); out+= (div===(g.div||4) || i*(g.div||4)%div===0) && src<oldN ? (s.charAt(src)||'.') : '.'; } g.l[k]=out; }); g.beats=beats; g.div=div; g.u=Date.now(); }
 function drBox(g, opt){
   opt=(opt && typeof opt==='object')?opt:{}; var editing=!opt.ro && S.drEdit===g.id, host=el('div'), grid=null, playing=false, bpm=g.bpm||80;
   var paint=function(){ host.textContent=''; grid=drGrid(g,{ edit:editing, onEdit:function(k,i){ var L=DR_LANES.filter(function(x){ return x[0]===k; })[0], s=drLane(g,k).split(''), cy=L[2], ix=cy.indexOf(s[i]);
@@ -5117,16 +5123,23 @@ function drMusicas(){
   var add=el('div',{class:'row dr-new'},[nt, nb, el('button',{class:'btn sm',type:'button',text:'+ Adicionar',onclick:function(){ var t=nt.value.trim(); if(!t) return; var id='ds'+Date.now(); songs.push({ id:id, u:Date.now(), t:t, bpm:+nb.value||null, st:'a tirar', lev:null, n:'' }); S.drSongOpen=id; save(); render(true); }})]);
   var list=songs.map(function(x){ var isOpen=open===x.id, lev=levs.filter(function(g){ return g.id===x.lev; })[0];
     var head=el('button',{type:'button',class:'cur-item'+(isOpen?' now':''),onclick:function(){ S.drSongOpen=isOpen?null:x.id; save(); render(true); }},[
-      el('span',{class:'cur-n',text:x.st==='pronta'?'✓':x.st==='praticando'?'●':'○'}), el('span',{class:'two-t'},[el('b',{text:x.t}), el('small',{text:(DR_ST.filter(function(s){ return s[0]===x.st; })[0]||['',''])[1]+(x.bpm?' · '+x.bpm+' bpm':'')+(lev?' · '+lev.t:'')})]) ]);
+      el('span',{class:'cur-n',text:x.st==='pronta'?'✓':x.st==='praticando'?'●':'○'}), el('span',{class:'two-t'},[el('b',{text:x.t}), el('small',{text:(x.a?x.a+' · ':'')+(DR_ST.filter(function(s){ return s[0]===x.st; })[0]||['',''])[1]+(x.bpm?' · '+x.bpm+' bpm':'')+(x.g?' · levada própria':lev?' · '+lev.t:'')})]) ]);
     if(!isOpen) return head;
     return el('div',{class:'dr-song'},[ head,
       el('div',{class:'row iv-chips'},DR_ST.map(function(s){ return el('button',{type:'button',class:'oit-chip','aria-pressed':x.st===s[0]?'true':'false',text:s[1],onclick:function(){ x.st=s[0]; x.u=Date.now(); save(); render(true); }}); })),
-      el('label',{class:'small'},['Levada ', el('select',{onchange:function(e){ x.lev=e.target.value||null; x.u=Date.now(); save(); render(true); }},[el('option',{value:'',text:'—'})].concat(levs.map(function(g){ return el('option',{value:g.id,text:g.t,selected:x.lev===g.id}); })))]),
-      el('label',{class:'small'},[' bpm ', el('input',{type:'number',class:'inp',style:'max-width:90px',value:x.bpm||'',onchange:function(e){ x.bpm=+e.target.value||null; x.u=Date.now(); save(); }})]),
-      el('textarea',{class:'inp',rows:4,placeholder:'Forma, viradas, anotações…',text:x.n||'',onchange:function(e){ x.n=e.target.value; x.u=Date.now(); save(); }}),
-      lev ? drBox(Object.assign({},lev,{ bpm:x.bpm||lev.bpm }),{ro:true}) : null,
+      field('Nome da música', el('input',{type:'text',class:'inp',value:x.t||'',oninput:function(e){ x.t=e.target.value; x.u=Date.now(); var b=head.querySelector('b'); if(b) b.textContent=x.t; save(); },onchange:function(e){ if(!String(x.t||'').trim()){ x.t='Sem nome'; e.target.value=x.t; } if(x.g) x.g.t=x.t; saveData(); }})),
+      field('Artista', el('input',{type:'text',class:'inp',value:x.a||'',placeholder:'opcional',onchange:function(e){ x.a=e.target.value.trim(); x.u=Date.now(); saveData(); }})),
+      el('label',{class:'small'},['Levada da biblioteca ', el('select',{onchange:function(e){ x.lev=e.target.value||null; x.u=Date.now(); saveData(); render(true); }},[el('option',{value:'',text:'—'})].concat(levs.map(function(g){ return el('option',{value:g.id,text:g.t,selected:x.lev===g.id}); })))]),
+      el('label',{class:'small'},[' bpm ', el('input',{type:'number',class:'inp',style:'max-width:90px',value:x.bpm||'',onchange:function(e){ x.bpm=+e.target.value||null; if(x.g) x.g.bpm=x.bpm||x.g.bpm; x.u=Date.now(); saveData(); render(true); }})]),
+      field('Anotações', el('textarea',{class:'inp',rows:4,placeholder:'Forma, viradas, anotações…',text:x.n||'',onchange:function(e){ x.n=e.target.value; x.u=Date.now(); saveData(); }})),
+      x.g ? el('div',{},[ el('p',{class:'dim small',text:'Levada própria desta música: toque em ✏️ Editar e clique nas casas da grade.'}), drBox(x.g,{titulo:'Levada de '+x.t}),
+          el('div',{class:'row'},[ el('label',{class:'small'},['Tempos ', el('select',{onchange:function(e){ drResize(x.g,+e.target.value,x.g.div||4); x.u=Date.now(); saveData(); render(true); }},[2,3,4,5,6,7,8,9,10,11,12].map(function(b){ return el('option',{value:b,text:String(b),selected:(x.g.beats||4)===b}); }))]),
+            el('label',{class:'small'},[' Divisão ', el('select',{onchange:function(e){ drResize(x.g,x.g.beats||4,+e.target.value); x.u=Date.now(); saveData(); render(true); }},[[1,'semínima'],[2,'colcheia'],[3,'tercina'],[4,'semicolcheia']].map(function(d){ return el('option',{value:d[0],text:d[1],selected:(x.g.div||4)===d[0]}); }))]),
+            el('button',{class:'btn ghost sm',type:'button',text:'Tirar a levada própria',onclick:function(){ if(!confirm('Apagar a levada própria desta música?')) return; x.g=null; x.u=Date.now(); saveData(); render(true); }}) ]) ])
+        : el('div',{},[ lev ? drBox(Object.assign({},lev,{ bpm:x.bpm||lev.bpm }),{ro:true}) : null,
+          el('button',{class:'btn sm',type:'button',text:lev?'✏️ Escrever a levada desta música (a partir desta)':'✏️ Escrever a levada desta música',onclick:function(){ var b=lev||{ beats:4, div:4, l:{} }; x.g={ id:'dsg'+x.id, u:Date.now(), t:x.t, beats:b.beats||4, div:b.div||4, bpm:x.bpm||b.bpm||80, l:JSON.parse(JSON.stringify(b.l||{})) }; S.drEdit=x.g.id; x.u=Date.now(); saveData(); render(true); }}) ]),
       anxBox('dr:'+x.id),
-      el('button',{class:'btn ghost sm',type:'button',text:'Apagar música',onclick:function(){ if(!confirm('Apagar "'+x.t+'"?')) return; S.drSongs=songs.filter(function(y){ return y!==x; }); save(); render(true); }}) ]); });
+      el('button',{class:'btn ghost sm',type:'button',text:'Apagar música',onclick:function(){ if(!confirm('Apagar "'+x.t+'"?')) return; S.del=S.del||{}; S.del[x.id]=Date.now(); S.drSongs=songs.filter(function(y){ return y!==x; }); saveData(); render(true); }}) ]); });
   return [ el('section',{class:'sec'},[ el('div',{class:'hj-h'},[el('h2',{text:'Músicas na bateria'}), el('span',{class:'dim small',text:'repertório, levada e andamento de cada uma'})]), add ]),
     el('section',{class:'sec'},[ songs.length?el('div',{class:'cur-list'},list):el('p',{class:'dim',text:'Nenhuma música ainda.'}) ]) ];
 }
@@ -6545,7 +6558,7 @@ function mergeDoc(r){
   if(r.cjFav){ S.cjFav=S.cjFav||{}; Object.keys(r.cjFav).forEach(function(k){ if(r.cjFav[k]) S.cjFav[k]=true; }); }
   if(r.l2) SYNC_LISTS2.forEach(function(k){ var rem=Array.isArray(r.l2[k])?r.l2[k]:null; if(!rem) return; var loc=Array.isArray(S[k])?S[k]:[], map={}, order=[];
     if(!loc.length && !rem.length) return;
-    loc.forEach(function(x){ if(x && x.id){ map[x.id]=x; order.push(x.id); } }); rem.forEach(function(x){ if(!x || !x.id) return; var l=map[x.id]; if(!l || (x.u||0)>(l.u||0)) map[x.id]=x; if(order.indexOf(x.id)<0) order.push(x.id); });
+    loc.forEach(function(x){ if(x && x.id){ map[x.id]=x; order.push(x.id); } }); rem.forEach(function(x){ if(!x || !x.id) return; var l=map[x.id]; var tu=function(o){ return Math.max(o.u||0,(o.g&&o.g.u)||0); }; if(!l || tu(x)>tu(l)) map[x.id]=x; if(order.indexOf(x.id)<0) order.push(x.id); });
     S[k]=order.map(function(id){ return map[id]; }).filter(function(x){ return x && !(del[x.id] && del[x.id]>=(x.u||0)); }); });
   return before!==syncSig(S);
 }
@@ -6697,7 +6710,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 92 (21/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 93 (22/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -7479,7 +7492,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=92;
+var APP_VER=93;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
