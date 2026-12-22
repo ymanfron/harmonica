@@ -957,6 +957,16 @@ html.no-tabs .tabs-bottom{display:none}
 .xl-open{border-bottom:1px solid var(--olv);padding-bottom:8px}.xl-open .xl-row{border-bottom:0}
 .uk-wid{flex-wrap:wrap;gap:8px;margin:8px 0}.uk-wbtn{border:0;background:none;padding:0;cursor:pointer;font:inherit;color:inherit}
 .pn-kb.mini{--kw:24px;height:90px}
+.ukt-table{overflow-x:auto;margin-top:10px;padding-bottom:6px}
+.ukt-row{display:grid;grid-template-columns:28px repeat(5,minmax(52px,1fr));gap:4px;align-items:stretch;margin-bottom:4px}
+.ukt-head{position:sticky;top:0}
+.ukt-rt{font-weight:700;align-self:center;color:var(--on-s)}
+.ukt-qh{font-size:12px;color:var(--on-sv);text-align:center}
+.uk-mini{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px;border:1px solid var(--olv);background:var(--s2);color:var(--on-s);font:inherit;cursor:pointer}
+.uk-mini.on{border-color:var(--p);box-shadow:0 0 0 2px var(--p) inset}
+.uk-mini b{font-size:12px}.uk-mini small{font-size:10px;color:var(--on-sv)}
+.uk-mini svg .uk-fr{stroke:var(--olv);stroke-width:1}.uk-mini svg .uk-fr.nut{stroke:var(--on-s);stroke-width:3}
+.uk-mini svg .uk-st{stroke:var(--ol);stroke-width:1}.uk-mini svg .uk-dot{fill:var(--p)}.uk-mini svg .uk-open{fill:none;stroke:var(--on-s);stroke-width:1}
 .uk-dia{display:inline-flex;flex-direction:column;padding:10px 14px;background:var(--s2);border-radius:14px}
 .uk-name{text-align:center;margin-bottom:4px}
 .uk-dia svg .uk-fr{stroke:var(--olv);stroke-width:1.5}.uk-dia svg .uk-fr.nut{stroke:var(--on-s);stroke-width:4}
@@ -4512,7 +4522,7 @@ function ukShape(name){ name=String(name||''); var k=name.replace(/7M|M7|maj7/,'
     for(var i=0;i<4;i++){ var p=(UK_OPEN[i]+fr[i])%12; if(pcs.indexOf(p)<0){ ok=false; break; } if(got.indexOf(p)<0) got.push(p); } if(!ok) continue;
     if(!need.every(function(p){ return got.indexOf(p)>=0; }) && !(need.length===4 && must.every(function(p){ return got.indexOf(p)>=0; }) && got.length>=3)) continue;
     var pos=fr.filter(function(x){ return x>0; }), span=pos.length?Math.max.apply(null,pos)-Math.min.apply(null,pos):0; if(span>3) continue;
-    var cost=fr.reduce(function(s,x){ return s+x; },0)+span*3+(pos.length?Math.min.apply(null,pos)*2:0)+(need.every(function(p){ return got.indexOf(p)>=0; })?0:6);
+    var cost=fr.reduce(function(s,x){ return s+x; },0)+span*3+(pos.length?Math.min.apply(null,pos)*2:0)+(need.every(function(p){ return got.indexOf(p)>=0; })?0:40);
     if(cost<bestCost){ bestCost=cost; best=fr; } }
   UK_AUTO[name]=best; return best; }
 function cifTrans(name, n){ if(!n) return name; var mm=/^([A-G])([#b♯♭]?)(.*?)(?:\/([A-G])([#b♯♭]?))?$/.exec(name); if(!mm) return name;
@@ -4740,15 +4750,34 @@ function ukDiagram(name){ var sh=UK_SHAPES[name]; if(!sh) return el('p',{class:'
   sh.forEach(function(v,k){ var x=x0+dx*k; if(v===0) o.push('<circle cx="'+x+'" cy="'+(y0-10)+'" r="5" class="uk-open"/>'); else o.push('<circle cx="'+x+'" cy="'+(y0+dy*(v-0.5))+'" r="8" class="uk-dot"/>');
     o.push('<text x="'+x+'" y="'+(y0+dy*nf+16)+'" class="uk-sl">'+['G','C','E','A'][k]+'</text>'); });
   o.push('</svg>'); var d=el('div',{class:'uk-dia'},[el('b',{class:'uk-name',text:name})]); var w=document.createElement('div'); w.innerHTML=o.join(''); d.appendChild(w.firstChild); return d; }
+/* 22/12: tabela de acordes lado a lado (como o dedilhado da flauta): uma linha por tônica, uma coluna por tipo */
+var UK_ROOTS=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+var UK_QUALS=[['','Maior'],['m','Menor'],['7','7'],['m7','m7'],['maj7','7M']], UK_QUALS2=[['6','6'],['sus4','sus4'],['dim','°'],['m7(b5)','ø'],['9','9']];
+function ukMini(name, on){ var sh=ukShape(name); var b=el('button',{type:'button',class:'uk-mini'+(on?' on':''),title:name+(sh?' · '+sh.join('-'):'')});
+  if(!sh){ b.appendChild(el('small',{text:'—'})); return b; }
+  var hi=Math.max.apply(null,sh), lo=Math.min.apply(null,sh.filter(function(x){ return x>0; }).concat([99])), base=(hi>4)?lo:1, nf=4, x0=8, dx=11, y0=10, dy=11, W=x0*2+dx*3, H=y0+dy*nf+4, o=[];
+  o.push('<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" aria-hidden="true">');
+  for(var f=0;f<=nf;f++) o.push('<line x1="'+x0+'" x2="'+(x0+dx*3)+'" y1="'+(y0+dy*f)+'" y2="'+(y0+dy*f)+'" class="uk-fr'+(f===0&&base===1?' nut':'')+'"/>');
+  for(var k=0;k<4;k++) o.push('<line y1="'+y0+'" y2="'+(y0+dy*nf)+'" x1="'+(x0+dx*k)+'" x2="'+(x0+dx*k)+'" class="uk-st"/>');
+  sh.forEach(function(v,k){ var x=x0+dx*k; if(v===0) o.push('<circle cx="'+x+'" cy="'+(y0-5)+'" r="2.6" class="uk-open"/>'); else o.push('<circle cx="'+x+'" cy="'+(y0+dy*(v-base+0.5))+'" r="4" class="uk-dot"/>'); });
+  o.push('</svg>'); var w=document.createElement('div'); w.innerHTML=o.join('');
+  b.appendChild(el('b',{text:name})); b.appendChild(w.firstChild); if(base>1) b.appendChild(el('small',{class:'uk-base',text:base+'ª casa'})); else b.appendChild(el('small',{class:'uk-base',text:sh.join(' ')}));
+  return b; }
 function viewUkAcordes(){
   var sel=S.ukSel||'C', meter=meterEl(), txt=el('p',{class:'mtxt dim',text:'Toque uma corda solta: o ponteiro mostra se está alta ou baixa.'}), big=el('div',{class:'vl-big',text:'—'});
   sub(function(r){ if(r.midi==null){ meter.set(null,10); return; } var best=UK_OPEN[0], bd=99; UK_OPEN.forEach(function(o){ var d=Math.abs(r.midi-o); if(d<bd){ bd=d; best=o; } }); var cents=(r.midi-best)*100; meter.set(cents,8); big.textContent=ptName(best); txt.textContent='Corda '+UK_STR[UK_OPEN.indexOf(best)]+' · '+centsText(cents); txt.className='mtxt'; });
   var names=Object.keys(UK_SHAPES);
   return [ el('section',{class:'sec'},[ el('div',{class:'hj-h'},[el('h2',{text:'Afinador'}), el('span',{class:'dim small',text:'Sol · Dó · Mi · Lá (afinação padrão)'})]), big, meter, txt,
       el('div',{class:'row'},[ el('button',{class:'btn pri',type:'button',text:Mic.on?'Desligar microfone':'Ligar microfone',onclick:function(){ if(Mic.on){ Mic.stop(); render(true); } else Mic.start().then(function(){ render(true); },function(){ render(true); }); }})].concat(UK_OPEN.map(function(o,i){ return el('button',{type:'button',class:'oit-chip',text:UK_STR[i],onclick:function(){ insTone('ukulele',[o],AC().currentTime+0.01,1.5); }}); }))), micError() ]),
-    el('section',{class:'sec'},[ el('h2',{text:'Acordes'}),
-      el('div',{class:'row iv-chips'},names.map(function(n){ return el('button',{type:'button',class:'oit-chip','aria-pressed':n===sel?'true':'false',text:n,onclick:function(){ S.ukSel=n; save(); var a=AC(); chMidis('ukulele',n).forEach(function(m,i){ insTone('ukulele',[m],a.currentTime+0.02+i*0.03,1.4); }); render(true); }}); })),
-      el('div',{class:'fd-show'},[ ukDiagram(sel), el('div',{},[ el('p',{class:'iv-big'},[el('b',{text:sel})]), el('p',{text:'Notas: '+chMidis('ukulele',sel).map(ptName).join(' · ')}), el('p',{class:'dim small',text:'O diagrama mostra o braço visto de frente: cordas Sol, Dó, Mi e Lá (G C E A) da esquerda para a direita; ○ em cima = corda solta; o número à esquerda é a casa.'}) ]) ]) ]) ];
+    el('section',{class:'sec'},[ el('div',{class:'hj-h'},[el('h2',{text:'Acordes'}), el('span',{class:'dim small',text:'todas as tônicas lado a lado · toque para ouvir'})]),
+      el('div',{class:'fd-show'},[ (function(){ var keep=UK_SHAPES[sel], sh=ukShape(sel); if(sh && keep===undefined) UK_SHAPES[sel]=sh; var d=ukDiagram(sel); if(keep===undefined) delete UK_SHAPES[sel]; return d; })(),
+        el('div',{},[ el('p',{class:'iv-big'},[el('b',{text:sel})]), el('p',{text:'Notas: '+(cifMidis('ukulele',sel)||[]).map(ptName).join(' · ')}), el('p',{class:'dim small',text:'Cordas Sol, Dó, Mi e Lá (G C E A) da esquerda para a direita; ○ = corda solta; o número é a casa. Nos desenhos pequenos, os números embaixo são as casas de cada corda (0 = solta).'}) ]) ]),
+      el('div',{class:'segm',style:'max-width:360px;margin-top:10px',role:'group'},[['base','Maior, menor, 7, m7, 7M'],['mais','6, sus4, °, ø, 9']].map(function(o){ return el('button',{type:'button','aria-pressed':(S.ukTab||'base')===o[0]?'true':'false',text:o[1],onclick:function(){ S.ukTab=o[0]; save(); render(true); }}); })),
+      (function(){ var qs=(S.ukTab==='mais')?UK_QUALS2:UK_QUALS;
+        var head=el('div',{class:'ukt-row ukt-head'},[el('span',{class:'ukt-rt'})].concat(qs.map(function(q){ return el('span',{class:'ukt-qh',text:q[1]}); })));
+        var rows=UK_ROOTS.map(function(r){ return el('div',{class:'ukt-row'},[el('span',{class:'ukt-rt',text:r})].concat(qs.map(function(q){ var nm=r+q[0], b=ukMini(nm, nm===sel);
+          b.addEventListener('click',function(){ S.ukSel=nm; save(); var a=AC(); (cifMidis('ukulele',nm)||[]).forEach(function(m,i){ insTone('ukulele',[m],a.currentTime+0.02+i*0.03,1.4); }); render(true); }); return b; }))); });
+        return el('div',{class:'ukt-table'},[head].concat(rows)); })() ]) ];
 }
 var PN_LO=48, PN_HI=84;
 function viewPnTeclado(){
@@ -6828,7 +6857,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 96 (22/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 97 (22/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -7610,7 +7639,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=96;
+var APP_VER=97;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
