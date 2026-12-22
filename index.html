@@ -4366,7 +4366,7 @@ function ptName(m){ var n=S.solfejo?DO_RE[((m%12)+12)%12]:['C','C#','D','Eb','E'
 /* --- kalimba de 21 lâminas em Dó: Fá3 a Mi6. Tab em números: 1=Dó … 7=Si da oitava do meio (Dó4); ' sobe uma oitava, , desce. Acorde: 1+3+5 --- */
 var KB_NOTES=(function(){ var o=[], sc=[0,2,4,5,7,9,11]; for(var m=53;m<=88;m++){ if(sc.indexOf(m%12)>=0) o.push(m); } return o.slice(0,21); })();
 function kbTok(m){ var deg=[0,2,4,5,7,9,11].indexOf(((m%12)+12)%12)+1, oc=Math.floor(m/12)-5; if(deg<1) return '?'; return deg+(oc>0?"'".repeat(oc):oc<0?','.repeat(-oc):''); }
-function kbParseTok(t){ var mm=/^([1-7])('*)(,*)$/.exec(t); if(!mm) return null; return 60+[0,2,4,5,7,9,11][+mm[1]-1]+12*mm[2].length-12*mm[3].length; }
+function kbParseTok(t){ t=String(t).replace(/[’°˙•^]/g,"'").replace(/_/g,','); var mm=/^([1-7])('*)(,*)$/.exec(t); if(!mm) return null; return 60+[0,2,4,5,7,9,11][+mm[1]-1]+12*mm[2].length-12*mm[3].length; }
 function kbPos(m){ var i=KB_NOTES.indexOf(m); if(i<0) return null; var side=i===0?0:(i%2?1:-1)*(S.kbMirror?-1:1), off=Math.ceil(i/2); return { i:i, side:side, off:off, txt:i===0?'a do meio':(off+'ª à '+(side>0?'direita':'esquerda')) }; }
 function vlStr(m){ var S4=[[76,'Mi'],[69,'Lá'],[62,'Ré'],[55,'Sol']]; for(var k=0;k<4;k++){ var d=m-S4[k][0]; if(d>=0 && (d<=7 || k===0)) return { s:S4[k][1], d:d }; } return null; }
 function vlFinger(d){ return d===0?'solta':d<=2?'1º dedo':d<=4?'2º dedo':d===5?'3º dedo':d<=7?'4º dedo':'posição alta'; }
@@ -4387,14 +4387,20 @@ function insTone(kind, midis, when, dur){ var a=AC();
     voices.push(o); }); }
 var INS_CFG={
   kalimba:{ t:'Kalimba', sub:'21 lâminas em Dó', tabs:[['hoje','Hoje','hoje'],['musicas','Músicas','musicas'],['exercicios','Exercícios','exercicios'],['mapa','Mapa','gaita'],['teoria','Teoria','teoria'],['curso','Curso','curso']],
-    parse:kbParseTok, tok:kbTok, info:function(m){ var p=kbPos(m); return p?ptName(m)+' · '+p.txt:ptName(m)+' · fora da kalimba'; }, hint:'Tab em números: 1 = Dó, 2 = Ré … 7 = Si (oitava do meio). Um apóstrofo sobe uma oitava (1\'), uma vírgula desce (5,). Acorde: 1+3+5.' },
+    parse:kbParseTok, tok:kbTok, info:function(m){ var p=kbPos(m); return p?ptName(m)+' · '+p.txt:ptName(m)+' · fora da kalimba'; }, hint:'Tab em números: 1 = Dó, 2 = Ré … 7 = Si (oitava do meio). Um apóstrofo sobe uma oitava (1\'), uma vírgula desce (5,). Notas juntas (acorde): (1 3 5), (135) ou 1+3+5.' },
   violino:{ t:'Violino', sub:'cordas Sol, Ré, Lá, Mi · 1ª posição', tabs:[['hoje','Hoje','hoje'],['musicas','Músicas','musicas'],['exercicios','Exercícios','exercicios'],['afinador','Afinador','afinador'],['teoria','Teoria','teoria'],['curso','Curso','curso']],
     parse:vlParseTok, tok:function(m){ return ['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'][m%12]+(Math.floor(m/12)-1); }, info:function(m){ var s=vlStr(m); return ptName(m)+(s?' · corda '+s.s+', '+vlFinger(s.d):' · abaixo do Sol solto'); }, hint:'Notas com nome e oitava: G3 A3 B3 C4 D4 … (F#4, Bb4). A corda Lá solta é A4.' } };
+/* 22/12: notas entre parênteses tocam juntas: (1 3 5), (135), (C4 E4 G4) viram um acorde */
+var INS_GRP_RE={ kalimba:/[1-7][\'’°˙•^]*[,_]*/g, def:/@?[A-Ga-g][#b♯♭]?-?\d?/g };
+function insGroups(kind, ln){ return String(ln).replace(/\(([^()]*)\)/g,function(all,inner){ inner=inner.trim(); if(!inner) return ' ';
+    var parts=/[\s+]/.test(inner) ? inner.split(/[\s+]+/).filter(Boolean) : (inner.match(INS_GRP_RE[kind]||INS_GRP_RE.def)||[inner]);
+    return ' ('+parts.join('+')+') '; }); }
 function insSeq(kind, txt){ var cfg=INS_CFG[kind], lines=String(txt||'').split('\n'), seq=[], view=[];
-  lines.forEach(function(ln,li){ var row=[]; ln.split(/\s+/).filter(Boolean).forEach(function(t){ if(t==='|'){ row.push({bar:true}); return; }
+  lines.forEach(function(ln,li){ var row=[]; insGroups(kind,ln).split(/\s+/).filter(Boolean).forEach(function(t){ if(t==='|'){ row.push({bar:true}); return; }
+      var grp=/^\(.*\)$/.test(t); if(grp) t=t.slice(1,-1); var lbl=grp?'('+t.split('+').join(' ')+')':t;
       if(t.charAt(0)==='@'){ var ch=insTok2(kind,t); if(!ch){ row.push({bad:t}); return; } row.push({ i:seq.length, t:t }); seq.push({ midis:ch.midis, label:t, chord:true }); return; }
-      var ms=t.split('+').map(function(x){ return cfg.parse(x); }); if(ms.some(function(x){ return x==null; })){ row.push({bad:t}); return; }
-      row.push({ i:seq.length, t:t }); seq.push({ midis:ms, label:t }); }); view.push(row); });
+      var ms=t.split('+').map(function(x){ return cfg.parse(x); }); if(ms.some(function(x){ return x==null; })){ row.push({bad:lbl}); return; }
+      row.push({ i:seq.length, t:lbl }); seq.push({ midis:ms, label:lbl }); }); view.push(row); });
   return { seq:seq, view:view }; }
 function insSeqEl(kind, parsed){ var cfg=INS_CFG[kind], els=[];
   var box=el('div',{class:'ins-seq'},parsed.view.map(function(row){ return el('div',{class:'ins-line'},row.map(function(x){
@@ -4492,7 +4498,7 @@ function viewVlAfinador(){
 function insList(kind, key, seeds, what){
   var cfg=INS_CFG[kind], list=S[key]||(S[key]=seeds.map(function(x,i){ return Object.assign({ id:key+i, u:0, st:'a tirar', bpm:70, n:'' },x); })), open=S[key+'Open'];
   var nt=el('input',{type:'text',placeholder:what==='ex'?'Nome do exercício':'Nome da música'});
-  var add=el('div',{class:'row dr-new'},[nt, el('button',{class:'btn sm',type:'button',text:'+ Adicionar',onclick:function(){ var t=nt.value.trim(); if(!t) return; var id=key+Date.now(); list.push({ id:id, u:Date.now(), t:t, st:'a tirar', bpm:70, txt:'', n:'' }); S[key+'Open']=id; save(); render(true); }})]);
+  var add=el('div',{class:'row dr-new'},[nt, el('button',{class:'btn sm',type:'button',text:'+ Adicionar',onclick:function(){ var t=nt.value.trim(); if(!t) return; var id=key+Date.now(); (S[key]||(S[key]=[])).push({ id:id, u:Date.now(), t:t, st:'a tirar', bpm:70, txt:'', n:'' }); S[key+'Open']=id; saveData(); render(true); }})]);
   var items=list.map(function(x){ var isOpen=open===x.id;
     var head=el('button',{type:'button',class:'cur-item'+(isOpen?' now':''),onclick:function(){ S[key+'Open']=isOpen?null:x.id; save(); render(true); }},[
       el('span',{class:'cur-n',text:x.star?'★':x.st==='pronta'?'✓':x.st==='praticando'?'●':'○'}), el('span',{class:'two-t'},[el('b',{text:x.t}), el('small',{text:(x.a?x.a+' · ':'')+(DR_ST.filter(function(s){ return s[0]===x.st; })[0]||['',''])[1]+(x.bpm?' · '+x.bpm+' bpm':'')+(x.n?' · '+x.n.slice(0,60):'')})]) ]);
@@ -4731,7 +4737,7 @@ function anxBox(owner){
 function insImport(kind, key){
   var cfg=INS_CFG[kind];
   var inp=el('input',{type:'file',accept:'.musicxml,.xml,.mxl,.txt,text/plain',hidden:true,onchange:function(e){ var f=e.target.files&&e.target.files[0]; if(!f) return;
-    var add=function(t,txt,bpm,n){ var id=key+Date.now(); (S[key]=S[key]||[]).push({ id:id, u:Date.now(), t:t, st:'a tirar', bpm:bpm||70, txt:txt, n:n||'' }); S[key+'Open']=id; save(); render(true); };
+    var add=function(t,txt,bpm,n){ var id=key+Date.now(); (S[key]=S[key]||[]).push({ id:id, u:Date.now(), t:t, st:'a tirar', bpm:bpm||70, txt:txt, n:n||'' }); S[key+'Open']=id; saveData(); render(true); };
     if(/\.txt$/i.test(f.name) || f.type==='text/plain'){ f.text().then(function(t){ add(f.name.replace(/\.txt$/i,''), t.trim(), 70, 'Importado de '+f.name); }); return; }
     mxReadFile(f).then(function(xml){ var sc=C.mxParse(xml); if(!sc.parts.length) throw new Error('sem notas'); var p=sc.parts[0], tr=+p.tr||0;
       var ms=[]; p.measures.forEach(function(evs){ evs.forEach(function(e){ if(!e.rest) ms.push(e.midi+tr); }); });
@@ -5120,7 +5126,7 @@ var DR_ST=[['a tirar','A tirar'],['praticando','Praticando'],['pronta','Pronta']
 function drMusicas(){
   var songs=S.drSongs||(S.drSongs=[]), levs=drAll().filter(function(g){ return (g.grp||'levada')==='levada'; }), open=S.drSongOpen;
   var nt=el('input',{type:'text',placeholder:'Nome da música',class:'inp'}), nb=el('input',{type:'number',placeholder:'bpm',class:'inp',style:'max-width:90px'});
-  var add=el('div',{class:'row dr-new'},[nt, nb, el('button',{class:'btn sm',type:'button',text:'+ Adicionar',onclick:function(){ var t=nt.value.trim(); if(!t) return; var id='ds'+Date.now(); songs.push({ id:id, u:Date.now(), t:t, bpm:+nb.value||null, st:'a tirar', lev:null, n:'' }); S.drSongOpen=id; save(); render(true); }})]);
+  var add=el('div',{class:'row dr-new'},[nt, nb, el('button',{class:'btn sm',type:'button',text:'+ Adicionar',onclick:function(){ var t=nt.value.trim(); if(!t) return; var id='ds'+Date.now(); (S.drSongs||(S.drSongs=[])).push({ id:id, u:Date.now(), t:t, bpm:+nb.value||null, st:'a tirar', lev:null, n:'' }); S.drSongOpen=id; save(); render(true); }})]);
   var list=songs.map(function(x){ var isOpen=open===x.id, lev=levs.filter(function(g){ return g.id===x.lev; })[0];
     var head=el('button',{type:'button',class:'cur-item'+(isOpen?' now':''),onclick:function(){ S.drSongOpen=isOpen?null:x.id; save(); render(true); }},[
       el('span',{class:'cur-n',text:x.st==='pronta'?'✓':x.st==='praticando'?'●':'○'}), el('span',{class:'two-t'},[el('b',{text:x.t}), el('small',{text:(x.a?x.a+' · ':'')+(DR_ST.filter(function(s){ return s[0]===x.st; })[0]||['',''])[1]+(x.bpm?' · '+x.bpm+' bpm':'')+(x.g?' · levada própria':lev?' · '+lev.t:'')})]) ]);
@@ -6537,7 +6543,8 @@ function mergeDoc(r){
     loc.forEach(function(s){ map[s.id]=s; });
     rem.forEach(function(s){ if(!s || !s.id) return; var l=map[s.id]; if(!l || (s.u||0)>(l.u||0)) map[s.id]=s; });
     var order=loc.map(function(s){ return s.id; }); rem.forEach(function(s){ if(s && s.id && order.indexOf(s.id)<0) order.push(s.id); });
-    S[k]=order.map(function(id){ return map[id]; }).filter(function(s){ return s && !(del[s.id] && del[s.id]>=(s.u||0)); });
+    var nw=order.map(function(id){ return map[id]; }).filter(function(s){ return s && !(del[s.id] && del[s.id]>=(s.u||0)); });
+    if(Array.isArray(S[k])){ S[k].length=0; Array.prototype.push.apply(S[k],nw); } else S[k]=nw;
   });
   if(!S.songs.some(function(s){ return s.id===S.cur; })) S.cur=S.songs[0]?S.songs[0].id:'';
   if(S.note && !S.notes.some(function(s){ return s.id===S.note; })) S.note=null;
@@ -6559,7 +6566,8 @@ function mergeDoc(r){
   if(r.l2) SYNC_LISTS2.forEach(function(k){ var rem=Array.isArray(r.l2[k])?r.l2[k]:null; if(!rem) return; var loc=Array.isArray(S[k])?S[k]:[], map={}, order=[];
     if(!loc.length && !rem.length) return;
     loc.forEach(function(x){ if(x && x.id){ map[x.id]=x; order.push(x.id); } }); rem.forEach(function(x){ if(!x || !x.id) return; var l=map[x.id]; var tu=function(o){ return Math.max(o.u||0,(o.g&&o.g.u)||0); }; if(!l || tu(x)>tu(l)) map[x.id]=x; if(order.indexOf(x.id)<0) order.push(x.id); });
-    S[k]=order.map(function(id){ return map[id]; }).filter(function(x){ return x && !(del[x.id] && del[x.id]>=(x.u||0)); }); });
+    var nw=order.map(function(id){ return map[id]; }).filter(function(x){ return x && !(del[x.id] && del[x.id]>=(x.u||0)); });
+    if(Array.isArray(S[k])){ S[k].length=0; Array.prototype.push.apply(S[k],nw); } else S[k]=nw; });
   return before!==syncSig(S);
 }
 var Sync={ st:'off', msg:'', busy:false, again:false, timer:0,
@@ -6710,7 +6718,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 93 (22/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 94 (22/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -7492,7 +7500,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=93;
+var APP_VER=94;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
@@ -7534,7 +7542,7 @@ function init(){
   setTimeout(checkUpdate,1500); document.addEventListener('visibilitychange',function(){ if(!document.hidden) checkUpdate(); });
   document.addEventListener('visibilitychange',function(){ if(!Sync.on()) return; if(document.hidden){ saveNow(); Sync.run(); } else if(Date.now()-(S.sync.last||0)>30000) Sync.run(); });
 }
-window.__gaita={ mergeDoc:mergeDoc, syncDoc:syncDoc, Chroma:Chroma, Groove:Groove, LibPlay:LibPlay, repEnsure:repEnsure, repDoImport:repDoImport, repPairs:repPairs, cromRotation:cromRotation, S:S, Mic:Mic, Metro:Metro, Sync:Sync, render:render, mergeDoc:mergeDoc, syncDoc:syncDoc, importCaderno:importCaderno, repParse:repParse, repTag:repTag, repSetIns:repSetIns, importCurso:importCurso, gParseSheet:gParseSheet, pdfLines:pdfLines };
+window.__gaita={ insSeq:insSeq, mergeDoc:mergeDoc, syncDoc:syncDoc, Chroma:Chroma, Groove:Groove, LibPlay:LibPlay, repEnsure:repEnsure, repDoImport:repDoImport, repPairs:repPairs, cromRotation:cromRotation, S:S, Mic:Mic, Metro:Metro, Sync:Sync, render:render, mergeDoc:mergeDoc, syncDoc:syncDoc, importCaderno:importCaderno, repParse:repParse, repTag:repTag, repSetIns:repSetIns, importCurso:importCurso, gParseSheet:gParseSheet, pdfLines:pdfLines };
 init();
 })();
 </script>
