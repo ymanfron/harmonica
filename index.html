@@ -914,6 +914,11 @@ button.hj-song-h{cursor:pointer;text-decoration:underline;text-underline-offset:
 .iv-dir{max-width:360px;margin-bottom:10px}
 .iv-info{background:var(--s2);border-radius:12px;padding:10px 12px;margin:6px 0 10px}
 .iv-info p{margin:3px 0}
+.ivx .cell.ivx-a,.ivx .cell.ivx-b{opacity:1;background:var(--p);color:var(--on-p);box-shadow:none}.ivx .cell.ivx-a{background:var(--pc);color:var(--on-pc);box-shadow:inset 0 0 0 2px var(--p)}.ivx .cell.ivx-e{background:var(--errc);box-shadow:inset 0 0 0 2px var(--err)}
+.ivx-card{background:var(--s1);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}.ivx-t{font-size:16px;font-weight:600;color:var(--p);margin:0}.ivx-card[hidden]{display:none}.ivx-card{scroll-margin-bottom:90px}.ivx-n{font-size:20px;margin:0}.ivx-n b{color:var(--p)}
+.ivx-p{display:flex;gap:12px}.ivx-p>span{flex:none;width:26px;height:26px;border-radius:50%;background:var(--pc);color:var(--on-pc);display:grid;place-items:center;font-size:13px;font-weight:700}.ivx-p p{margin:2px 0 0}
+.ivd{display:flex;flex-direction:column;gap:10px}.ivd-q{font-size:18px;font-weight:500;margin:4px 0}.ivd-op{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.ivd-b{height:auto;min-height:44px;white-space:normal}
+.ivd-b.ivd-c{background:var(--okc);color:var(--on-s);border-color:var(--ok);opacity:1}.ivd-b.ivd-e{background:var(--errc);color:var(--on-s);border-color:var(--err);opacity:1}.ivd-fb{display:flex;flex-direction:column;gap:8px}.ivd-fb:empty{display:none}.ivd-ok b{color:var(--ok)}.ivd-no b{color:var(--err)}
 .iv-big{font-size:16px;margin:8px 0}
 .iv-opt{flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
 .iv-grid .oit-harp{max-width:none}
@@ -1972,83 +1977,118 @@ function practiceBox(seq, ctx, harp, onStep, opts){
 var IVS=[[0,1,'Uníssono','1J'],[1,2,'2ª menor','2m'],[2,2,'2ª Maior','2M'],[3,3,'3ª menor','3m'],[4,3,'3ª Maior','3M'],[5,4,'4ª Justa','4J'],[6,4,'4ª Aumentada','4A'],[6,5,'5ª diminuta','5d'],[7,5,'5ª Justa','5J'],[8,6,'6ª menor','6m'],[9,6,'6ª Maior','6M'],[10,7,'7ª menor','7m'],[11,7,'7ª Maior','7M'],[12,8,'8ª Justa','8J']];
 var IV_BASICO=['3m','3M','4J','5J','8J'];
 function ivBy(sh){ return IVS.filter(function(v){ return v[3]===sh; })[0]; }
-function ivTons(s){ var t=s/2; return s===0?'0 tom':(t===Math.floor(t)?String(t):Math.floor(t)+'½').replace(/^0½/,'½')+(t>1?' tons':' tom')+' ('+s+(s===1?' semitom':' semitons')+')'; }
-function ivInv(v){ if(v[1]===1) return ivBy('8J'); if(v[1]===8) return ivBy('1J');
-  var q=v[3].slice(-1), nq=q==='M'?'m':q==='m'?'M':q==='A'?'d':q==='d'?'A':'J'; return ivBy((9-v[1])+nq); }
 function ivNat(harp){ var seen={}, out=[]; harp.notes.filter(function(n){ return n.kind==='nat'; }).sort(function(a,b){ return a.midi-b.midi || a.hole-b.hole; })
   .forEach(function(n){ if(!seen[n.midi]){ seen[n.midi]=1; out.push(n); } }); return out; }
-function ivWhere(harp, midi){ var ns=harp.notes.filter(function(n){ return n.midi===midi; }).sort(function(a,b){ return noteRank(a)-noteRank(b) || a.hole-b.hole; });
-  return ns.map(function(n){ return (n.dir===1?'+':'-')+n.hole+(n.kind==='bend'?"'".repeat(n.bend||1):n.kind==='over'?'°':''); }); }
-function ivSpell(rootMidi, v, ctx, desc){ var rn=C.pcName(rootMidi,ctx), tn;
-  try{ tn=C.spellIv(rn,[v[0]],[v[1]])[0]; }catch(e){ tn=null; }
-  if(!tn || /[#b]{2}|x/.test(tn)) tn=C.pcName(rootMidi+(desc?-v[0]:v[0]),ctx);
-  if(desc){ try{ var d=C.spellIv(rn,[12-v[0]],[v[1]===1?1:v[1]===8?1:9-v[1]])[0]; if(d && !/[#b]{2}/.test(d)) tn=d; }catch(e){} }
-  return [NN(rn), NN(tn)]; }
-/* onde tocar uma nota: a posição mais simples (natural, depois bend, depois overblow) */
-function ivPos(harp, midi){ return harp.notes.filter(function(n){ return n.midi===midi; }).sort(function(x,y){ return noteRank(x)-noteRank(y) || x.hole-y.hole; })[0] || null; }
-function ivTec(n){ return !n || n.kind==='nat' ? '' : n.kind==='bend' ? ' · bend '+"'".repeat(n.bend||1) : (n.dir===1?' · overblow':' · overdraw'); }
-function ivGrid(harp, a, b){
-  var holes=0; harp.notes.forEach(function(n){ if(n.hole>holes) holes=n.hole; });
-  var pa=ivPos(harp,a), pb=ivPos(harp,b);
-  var row=function(dir){ var cs=[]; for(var h=1;h<=holes;h++){
-      var isA=!!(pa && pa.hole===h && pa.dir===dir), isB=!!(pb && pb.hole===h && pb.dir===dir), k=(isA?' ivA':'')+(isB?' ivB':'');
-      var lbl = isA&&isB ? (a===b?'as duas':'1ª · 2ª'+ivTec(pb)) : isA ? '1ª nota'+ivTec(pa) : isB ? '2ª nota'+ivTec(pb) : '';
-      cs.push(el('div',{class:'oit-cell'+k},[el('b',{text:(dir===1?'+':'-')+h}), el('small',{text:lbl})])); }
-    return el('div',{class:'oit-harp',style:'grid-template-columns:repeat('+holes+',1fr)'},cs); };
-  return el('div',{class:'iv-grid'},[el('p',{class:'dim small',text:'Sopra'}), row(1), el('p',{class:'dim small',text:'Aspira'}), row(-1)]);
-}
+/* ===================== 23/12: INTERVALOS refeito — explorar na gaita, treino do dia e curso =====================
+   Texto e exercícios escritos para o app. A ordem dos assuntos acompanha a aula do Luciano; o PDF dele não entra aqui
+   (quem tem o material anexa no próprio aparelho). As perguntas são sorteadas: não acabam nem dá para decorar. */
+var IV_LET='CDEFGAB', IV_SEM=[0,2,4,5,7,9,11];
+function ivN(n){ return SOLF[n[0]]+n.slice(1); } /* aqui as notas são sempre Dó Ré Mi, como na aula */
+function ivSolf(fn){ var k=S.solfejo; S.solfejo=true; try{ return fn(); } finally { S.solfejo=k; } }
+function ivT(s){ if(s===0) return '0 tom'; if(s===1) return '½ tom'; return Math.floor(s/2)+(s%2?'½':'')+(s>=4?' tons':' tom'); }
+var IV_QN={ J:'Justa', M:'Maior', m:'menor', A:'Aumentada', d:'diminuta' }, IV_INVQ={ J:'J', M:'m', m:'M', A:'d', d:'A' };
+/* nome do intervalo a partir dos nomes das notas (grave → aguda) e da distância em semitons */
+function ivInfo(na, nb, s){ var ia=IV_LET.indexOf(na[0]), ib=IV_LET.indexOf(nb[0]), g=(ib-ia+7)%7, best=null;
+  for(var k=0;k<4;k++){ var t=g+7*k, e=IV_SEM[t%7]+12*k; /* a escala maior da nota grave dá a distância "padrão" de cada grau */
+    if(!best || Math.abs(s-e)<Math.abs(best.d)) best={ t:t, d:s-e }; }
+  var just=[0,3,4].indexOf(best.t%7)>=0, q=just?({ '0':'J','1':'A','-1':'d' })[best.d]:({ '0':'M','-1':'m','-2':'d','1':'A' })[best.d]; if(!q) return null;
+  var ls=[]; for(var i=0;i<=best.t;i++) ls.push(SOLF[IV_LET[(ia+i)%7]]);
+  return { num:best.t+1, q:q, nome:(best.t+1)+'ª '+IV_QN[q], letras:ls, just:just, s:s }; }
+function ivSobe(root, v){ try{ var n=C.spellIv(root,[v[0]],[v[1]])[0]; return n && !/[#b]{2}|x/.test(n) ? n : null; }catch(e){ return null; } }
+function ivPc(n){ return (NOTE_PC[n[0]]+(n[1]==='#'?1:n[1]==='b'?-1:0)+12)%12; }
+function ivExplica(na, nb, s){ var x=ivInfo(na,nb,s); if(!x) return ''; return x.letras.slice(0,15).join(' ')+': '+x.num+' letras, é uma '+x.num+'ª. Distância de '+ivT(s)+': '+IV_QN[x.q]+'.'; }
+var IV_PAPEL={ '1J':'É a mesma nota. Dá para usar como confirmação de afinação entre dois instrumentos.','2m':'O passo mais apertado que existe. Juntas, as notas raspam; em sequência, a primeira parece cair na outra.','2M':'O passo normal da escala. Quase toda melodia cantada anda de 2ª em 2ª.','3m':'É o que faz um acorde ser menor. Também é a distância entre uma escala menor e a sua relativa maior.','3M':'É o que faz um acorde ser maior.','4J':'Soa aberta, com vontade de seguir. É a nota que o acorde sus4 coloca no lugar da terça.','4A':'O trítono: divide a oitava ao meio. É a tensão dentro do acorde com 7ª, a que pede resolução.','5d':'O mesmo som do trítono, escrito com outra letra. Aparece nos acordes diminutos.','5J':'Estável e cheia. Sustenta quase todo acorde, maior ou menor.','6m':'É a 3ª Maior virada de cabeça para baixo. Tem cor de tom menor.','6M':'É a 3ª menor virada de cabeça para baixo. Tem cor aberta; é a nota do acorde com 6ª.','7m':'A nota que transforma um acorde maior em acorde de blues (C7, G7).','7M':'Falta meio tom para a oitava. É o brilho do acorde com 7M, muito usado no jazz e na bossa.','8J':'A mesma nota, mais aguda. Na gaita, é a oitava do tongue block.' };
+
+/* ---------- sorteio das perguntas ---------- */
+function ivRnd(a){ return a[Math.floor(Math.random()*a.length)]; }
+function ivMix(ok, outras){ var o=[ok]; outras.slice().sort(function(){ return Math.random()-0.5; }).forEach(function(x){ if(o.length<4 && x!=null && o.indexOf(x)<0) o.push(x); }); o.sort(function(){ return Math.random()-0.5; }); return { opts:o, ok:o.indexOf(ok) }; }
+/* o que você mais erra volta mais vezes */
+function ivPeso(sh){ return 1+5*((S.ivW||{})[sh]||0); }
+function ivNota(sh, certo){ if(!sh) return; var w=S.ivW||(S.ivW={}); w[sh]=0.7*(w[sh]==null?0.3:w[sh])+(certo?0:0.3); }
+function ivPick(set){ var tot=0, p=set.map(function(s){ var w=ivPeso(s); tot+=w; return w; }), r=Math.random()*tot; for(var i=0;i<set.length;i++){ r-=p[i]; if(r<=0) return ivBy(set[i]); } return ivBy(set[0]); }
+var IV_MJ=['2M','3M','4J','5J','6M','7M','8J'], IV_TODOS=['2m','2M','3m','3M','4J','4A','5d','5J','6m','6M','7m','7M','8J'], IV_NATS='CDEFGAB'.split('');
+function ivPerto(v){ return IVS.filter(function(x){ return x[0]>0 && x!==v && (Math.abs(x[1]-v[1])<=1); }).map(function(x){ return x[2]; }); }
+var IV_Q={
+  num:function(){ var a=ivRnd(IV_NATS), d=1+Math.floor(Math.random()*7), b=IV_LET[(IV_LET.indexOf(a)+d)%7], ls=[]; for(var i=0;i<=d;i++) ls.push(ivN(IV_LET[(IV_LET.indexOf(a)+i)%7])); var m=ivMix((d+1)+'ª',[2,3,4,5,6,7,8].filter(function(n){ return Math.abs(n-d-1)<=3; }).map(function(n){ return n+'ª'; }));
+    m.opts.sort(); m.ok=m.opts.indexOf((d+1)+'ª'); return { t:'Subindo de '+ivN(a)+' até '+ivN(b)+(d===7?' (oitava acima)':'')+', qual é o número?', opts:m.opts, ok:m.ok, ex:ls.map(function(x,i){ return x+' ('+(i+1)+')'; }).join(' ')+'. As duas pontas contam.' }; },
+  passo:function(){ var i=Math.random()<0.45?ivRnd([2,6]):Math.floor(Math.random()*7), a=IV_LET[i], b=IV_LET[(i+1)%7], s=(i===2||i===6)?1:2; return { t:'De '+ivN(a)+' para '+ivN(b)+' (a nota vizinha acima):', opts:['½ tom','1 tom'], ok:s-1, ex:s===1?'Mi–Fá e Si–Dó são os dois únicos vizinhos naturais com ½ tom.':'Só Mi–Fá e Si–Dó têm ½ tom. Os outros vizinhos têm 1 tom.' }; },
+  tons:function(o){ var a,d,i,s,n=0; do { i=Math.floor(Math.random()*7); d=2+Math.floor(Math.random()*((o&&o.max)||4)); s=(IV_SEM[(i+d)%7]-IV_SEM[i]+12)%12; } while(!s && n++<9); a=IV_LET[i]; var ps=[]; for(var k=0;k<d;k++) ps.push(((i+k)%7===2||(i+k)%7===6)?'½':'1');
+    var m=ivMix(ivT(s),[s-2,s-1,s+1,s+2].filter(function(x){ return x>0; }).map(ivT)); return { t:'Quantos tons há de '+ivN(a)+' até '+ivN(IV_LET[(i+d)%7])+', subindo?', opts:m.opts, ok:m.ok, ex:'Passo a passo: '+ps.join(' + ')+' = '+ivT(s)+'.' }; },
+  nome:function(o){ var v,a,b,n=0; do { v=ivPick(o.set||IV_TODOS); a=ivRnd(o.roots||IV_NATS); b=ivSobe(a,v); } while((!b || (o.nat && b.length>1)) && n++<200); var m=ivMix(v[2],ivPerto(v)); return { iv:v[3], t:ivN(a)+' → '+ivN(b)+' (subindo)'+(v[0]===12?', oitava acima':'')+': qual é o intervalo?', opts:m.opts, ok:m.ok, ex:ivExplica(a,b,v[0]), som:[a,v[0],'asc'] }; },
+  nota:function(o){ var v,a,b,n=0; do { v=ivPick((o.set||IV_TODOS).filter(function(s){ return s!=='8J'; })); a=ivRnd(o.roots||IV_NATS); b=ivSobe(a,v); } while(!b && n++<200); var li=IV_LET.indexOf(b[0]), ou=[b[0],b[0]+'#',b[0]+'b',IV_LET[(li+1)%7],IV_LET[(li+6)%7]].filter(function(x){ return x!==b; }); var m=ivMix(ivN(b),ou.map(ivN)); return { iv:v[3], t:'Qual nota fica uma '+v[2]+' acima de '+ivN(a)+'?', opts:m.opts, ok:m.ok, ex:ivExplica(a,b,v[0]), som:[a,v[0],'asc'] }; },
+  tipo:function(){ var k=Math.floor(Math.random()*5), a=ivRnd(IV_NATS), v;
+    if(k===0){ v=ivBy(ivRnd(['3M','5J','8J','4J'])); var h=Math.random()<0.5; return { t:'Ouça. É melódico ou harmônico?', opts:['Melódico','Harmônico'], ok:h?1:0, som:[a,v[0],h?'harm':'asc'], toca:true, ex:h?'As duas notas soaram ao mesmo tempo: harmônico.':'Uma nota depois da outra: melódico.' }; }
+    if(k===1){ v=ivBy(ivRnd(['2M','3m','3M','4J','5J'])); var d=Math.random()<0.5; return { t:'Ouça. É ascendente ou descendente?', opts:['Ascendente','Descendente'], ok:d?1:0, som:[a,v[0],d?'desc':'asc'], toca:true, ex:d?'A segunda nota é mais grave: descendente.':'A segunda nota é mais aguda: ascendente.' }; }
+    if(k===2){ v=ivBy(ivRnd(['2m','2M','2M','3m','4J','5J'])); var b=ivSobe(a,v)||'C'; return { t:ivN(a)+' → '+ivN(b)+': conjunto ou disjunto?', opts:['Conjunto (de grau)','Disjunto (de salto)'], ok:v[1]===2?0:1, ex:v[1]===2?'É uma 2ª, notas vizinhas: conjunto.':'É uma '+v[1]+'ª, maior que uma 2ª: disjunto.' }; }
+    if(k===3){ var n=ivRnd([5,7,8,9,10,11,13]); return { t:'Uma '+n+'ª é um intervalo simples ou composto?', opts:['Simples','Composto'], ok:n>8?1:0, ex:n>8?'Passou da oitava (8ª): composto.':'Cabe dentro de uma oitava: simples.' }; }
+    var par=ivRnd([['F#','Gb',0],['C#','Db',0],['G#','Ab',0],['D#','Eb',0],['F','F#',1],['C','C#',1],['B','Bb',1],['E','Eb',1]]); return { t:ivN(par[0])+' e '+ivN(par[1])+' são notas…', opts:['Enarmônicas','Homônimas'], ok:par[2], ex:par[2]?'Mesmo nome, alteração diferente: homônimas.':'Nomes diferentes, mesmo som (mesmo furo): enarmônicas.' }; },
+  comp:function(){ var n=ivRnd([9,10,11,12,13]), m=ivMix((n-7)+'ª',[2,3,4,5,6,7].map(function(x){ return x+'ª'; })); return { t:'Uma '+n+'ª é uma oitava mais uma…', opts:m.opts, ok:m.ok, ex:n+' − 7 = '+(n-7)+'. Tira-se 7, e não 8, porque a nota da oitava é contada duas vezes.' }; },
+  inv:function(o){ var ext=[[2,'A'],[5,'A'],[4,'d'],[7,'d'],[4,'A'],[5,'d']], n, q; if(o.ext && Math.random()<0.35){ var e=ivRnd(ext); n=e[0]; q=e[1]; } else { var v=ivPick(['2m','2M','3m','3M','4J','5J','6m','6M','7m','7M']); n=v[1]; q=v[3].slice(-1); }
+    var R=function(n,q){ return n+'ª '+IV_QN[q]; }, ok=R(9-n,IV_INVQ[q]), just=(9-n===4||9-n===5), m=ivMix(ok,[just?null:R(9-n,q==='M'?'M':'m'),R(8-n<2?3:8-n,(8-n===4||8-n===5)?'J':IV_INVQ[q]==='J'?'M':IV_INVQ[q]),just?R(9-n,'d'):R(9-n,'A'),R(9-n,IV_INVQ[q]==='J'?'A':just?'J':'d'),R(n,q)]); return { iv:n+q, t:'Qual é a inversão da '+R(n,q)+'?', opts:m.opts, ok:m.ok, ex:n+' + '+(9-n)+' = 9. '+(q==='J'?'Justa continua Justa.':IV_QN[q].charAt(0).toUpperCase()+IV_QN[q].slice(1)+' vira '+IV_QN[IV_INVQ[q]]+'.') }; },
+  ouv:function(o){ var set=o.set||IV_BASICO, v=ivPick(set), a=ivRnd(IV_NATS), t=o.modo==='misto'?ivRnd(['asc','desc','harm']):(o.modo||'asc'); return { iv:v[3], t:t==='harm'?'Ouça as duas juntas. Qual é o intervalo?':t==='desc'?'Ouça (descendo). Qual é o intervalo?':'Ouça (subindo). Qual é o intervalo?', opts:set.map(function(s){ return ivBy(s)[2]; }), ok:set.indexOf(v[3]), som:[a,v[0],t], toca:true, ex:'Era '+v[2]+' ('+ivT(v[0])+'). Ouça de novo e cante as duas notas.' }; },
+  acorde:function(){ var k=Math.floor(Math.random()*4), r=ivRnd(['C','D','E','F','G','A','B']), M=[['','3M','maior'],['m','3m','menor']][Math.floor(Math.random()*2)], S7=[['7','7m'],['m7','7m'],['7M','7M']][Math.floor(Math.random()*3)], v, b, m;
+    if(k===0){ v=ivBy(M[1]); return { iv:v[3], t:'No acorde de '+ivN(r)+' '+M[2]+', que distância há da tônica até a terça?', opts:['3ª menor','3ª Maior'], ok:M[1]==='3M'?1:0, ex:'Acorde '+M[2]+' = '+v[2]+' ('+ivT(v[0])+') entre a tônica e a terça.', som:[r,v[0],'harm'] }; }
+    if(k===1){ v=ivBy(M[1]); b=ivSobe(r,v); m=ivMix(ivN(b),[b[0],b[0]+'#',b[0]+'b',IV_LET[(IV_LET.indexOf(b[0])+1)%7]].filter(function(x){ return x!==b; }).map(ivN)); return { iv:v[3], t:'Qual é a terça do acorde de '+ivN(r)+' '+M[2]+'?', opts:m.opts, ok:m.ok, ex:ivExplica(r,b,v[0]), som:[r,v[0],'harm'] }; }
+    if(k===2){ v=ivBy(S7[1]); return { iv:v[3], t:'No acorde '+ivN(r)+S7[0]+', a sétima é…', opts:['7ª menor','7ª Maior'], ok:S7[1]==='7M'?1:0, ex:'Só o "7M" escrito na cifra quer dizer 7ª Maior. "7" sozinho é sempre 7ª menor.', som:[r,v[0],'harm'] }; }
+    var t=ivSobe(r,ivBy('3M')), s=ivSobe(r,ivBy('7m')), q=ivSobe(r,ivBy('5J')); if(!t||!s||!q) return IV_Q.acorde(); m=ivMix(ivN(t)+' e '+ivN(s),[ivN(r)+' e '+ivN(q),ivN(r)+' e '+ivN(t),ivN(q)+' e '+ivN(s)]); return { iv:'4A', t:'Em '+ivN(r)+'7, quais notas formam o trítono?', opts:m.opts, ok:m.ok, ex:'É sempre a terça com a sétima: 3 tons entre '+ivN(t)+' e '+ivN(s)+'. Essa tensão pede o próximo acorde.' }; },
+  acha:function(o){ var h=harpObj(S.harp), nat=ivNat(h), v, a, b, n=0, tem=function(m){ return nat.filter(function(x){ return x.midi===m; })[0]; }; do { v=ivPick(o.set||['2M','3m','3M','4J','5J','8J']); a=ivRnd(nat); b=o.desc&&Math.random()<0.5?a.midi-v[0]:a.midi+v[0]; } while(!tem(b) && n++<300);
+    var alvo=tem(b), dn=b<a.midi, ctx=harpCtx(S.harp), nm=function(m){ return ivN(C.pcName(m,ctx)); }, tk=function(x){ return (x.dir>0?'+':'−')+x.hole; }; return { iv:v[3], t:'Toque a '+v[2]+(dn?' abaixo':' acima')+' de '+nm(a.midi)+' ('+tk(a)+').', mapa:h, a:a.midi, b:b, ex:nm(a.midi)+' ('+tk(a)+') → '+nm(b)+' ('+nat.filter(function(x){ return x.midi===b; }).map(tk).join(' ou ')+'): '+ivT(v[0])+'.' }; }
+};
+function ivToca(s){ if(!s) return; var a=60+ivPc(s[0]); if(a>67) a-=12; var b=a+s[1]; stopPlay(); playSeq(s[2]==='harm'?[{midis:[a,b]}]:s[2]==='desc'?[{midis:[b]},{midis:[a]}]:[{midis:[a]},{midis:[b]}], 70); }
+/* rodada de n perguntas: x.q = [[tipo, opções]…] */
+function ivDrill(x, onResult){
+  var n=x.qn||10, min=x.min||(x.prova?90:80), box=el('div',{class:'ivd'}), i=0, ok=0, sub=null, erros=[];
+  var solta=function(){ if(sub){ var k=Mic.subs.indexOf(sub); if(k>=0) Mic.subs.splice(k,1); sub=null; } }; cleanup.push(solta);
+  var inicio=function(){ box.textContent=''; box.appendChild(el('div',{class:'row'},[ el('button',{class:'btn'+(x.prova?' pri':''),type:'button',text:(x.prova?'Começar a prova':'Começar')+' · '+n+' perguntas',onclick:function(){ i=0; ok=0; erros=[]; pergunta(); }}), el('span',{class:'dim small',text:'para passar: '+min+'%'}) ])); };
+  var fim=function(){ solta(); var pct=Math.round(100*ok/n), pass=pct>=min; save(); box.textContent=''; box.appendChild(el('p',{class:'jz-pct'},[el('b',{text:pct+'%'}),' '+ok+' de '+n+(pass?' · passou ✓':' · precisa de '+min+'%')]));
+    if(erros.length){ box.appendChild(el('p',{},[el('b',{text:'Para rever:'})])); box.appendChild(el('ul',{class:'como'},erros.slice(0,6).map(function(e){ return el('li',{text:e }); }))); }
+    box.appendChild(el('button',{class:'btn',type:'button',text:'Outra rodada',onclick:function(){ i=0; ok=0; erros=[]; pergunta(); }})); if(onResult) onResult(pass,{pct:pct}); };
+  var pergunta=function(){ solta(); if(i>=n){ fim(); return; } var k=x.q[x.q.length>1?Math.floor(Math.random()*x.q.length):0], Q=IV_Q[k[0]](k[1]||{}), fb=el('div',{class:'ivd-fb','aria-live':'polite'}), resp=false, ob=null, map=null;
+    var responde=function(certo){ if(resp) return; resp=true; solta(); if(certo) ok++; else erros.push(Q.t.replace(/^Ouça[^.]*\. /,'')+' '+Q.ex); ivNota(Q.iv,certo); i++;
+      fb.appendChild(el('p',{class:certo?'ivd-ok':'ivd-no'},[el('b',{text:certo?'✓ Certo. ':'✗ Não. '}),Q.ex])); fb.appendChild(el('div',{class:'row'},[ el('button',{class:'btn pri',type:'button',text:i>=n?'Ver resultado':'Próxima ›',onclick:pergunta}), Q.som?el('button',{class:'btn ghost sm',type:'button',text:'▶ Ouvir',onclick:function(){ ivToca(Q.som); }}):null ])); };
+    box.textContent=''; box.appendChild(el('div',{class:'row between'},[el('span',{class:'dim small',text:'Pergunta '+(i+1)+' de '+n}), el('span',{class:'dim small',text:ok+' certas'})])); box.appendChild(el('div',{class:'prog'},[el('i',{style:'width:'+(100*i/n)+'%'})])); box.appendChild(el('p',{class:'ivd-q',text:Q.t}));
+    if(Q.toca){ box.appendChild(el('button',{class:'btn tonal sm',type:'button',text:'↻ Ouvir de novo',onclick:function(){ ivToca(Q.som); }})); ivToca(Q.som); }
+    if(Q.mapa){ var marca=function(m,c){ [].forEach.call(map.querySelectorAll('[data-midi="'+m+'"]'),function(e){ if(!/ (bend|over)/.test(e.className)) e.classList.add(c); }); };
+      var julga=function(m){ if(resp || m===Q.a) return; marca(Q.b,'ivx-b'); if(m!==Q.b) marca(m,'ivx-e'); responde(m===Q.b); };
+      map=ivSolf(function(){ return harpView(Q.mapa,{ ctx:harpCtx(S.harp), onTap:function(t){ julga(t.midi); } }); }); map.classList.add('ivx'); marca(Q.a,'ivx-a'); box.appendChild(map);
+      var ouve=function(){ var h=null; solta(); sub=function(r){ if(r.midi==null || r.rms<0.012){ h=null; return; } var m=Math.round(r.midi); if(!h || h.m!==m){ h={ m:m, t:r.t }; return; } if(m===Q.a) return; if(r.t-h.t>(m===Q.b?220:650)) julga(m); }; Mic.subs.push(sub); };
+      if(Mic.on) ouve(); box.appendChild(el('div',{class:'row'},[ el('span',{class:'dim small',text:Mic.on?'Toque na gaita ou no desenho.':'Toque no desenho, ou:'}), Mic.on?null:el('button',{class:'btn ghost sm',type:'button',text:'Responder tocando a gaita',onclick:function(e){ var b=e.target; b.disabled=true; Mic.start().then(function(){ b.textContent='Microfone ligado ✓'; if(!resp) ouve(); },function(){ b.textContent='Sem microfone'; }); }}) ])); }
+    else { ob=el('div',{class:'ivd-op'},Q.opts.map(function(o,j){ return el('button',{type:'button',class:'btn ivd-b',text:o,onclick:function(e){ if(resp) return; [].forEach.call(ob.children,function(b,z){ b.disabled=true; if(z===Q.ok) b.classList.add('ivd-c'); }); if(j!==Q.ok) e.target.classList.add('ivd-e'); responde(j===Q.ok); }}); })); box.appendChild(ob); }
+    box.appendChild(fb); };
+  inicio(); return box; }
+
+/* ---------- tela: Mapa › Intervalos ---------- */
+function ivModIr(){ var c=CURSOS.interv, st=curSt('interv'); S.crsGaita='interv'; (S.crsMod||(S.crsMod={})).interv=Math.min(st.m,c.mods.length-1); S.tab='curso'; S.back='curso'; save(); render(); window.scrollTo(0,0); }
+/* treino do dia: só o que o curso já ensinou; no começo, número e tons */
+function ivTreinoQ(){ var st=curSt('interv'), q=[]; CURSOS.interv.mods.forEach(function(m,k){ if(k<=st.m && m.treino) q=q.concat(m.treino); }); return q; }
 function viewIntervalos(){
-  var harp=harpObj(S.harp), ctx=harpCtx(S.harp), nat=ivNat(harp);
-  var st=S.iv||(S.iv={ modo:'ver', root:null, sel:'3M', desc:false, set:'basico', tipo:'asc' });
-  if(st.root==null || !nat.some(function(n){ return n.midi===st.root; })){ var r4=harp.notes.filter(function(n){ return n.hole===4 && n.dir===1 && n.kind==='nat'; })[0]; st.root=r4?r4.midi:nat[0].midi; }
-  var modoSeg=el('div',{class:'segm',role:'group','aria-label':'Modo'},[['ver','Ver e ouvir'],['ouvir','Teste de ouvido']].map(function(o){ return el('button',{type:'button','aria-pressed':st.modo===o[0]?'true':'false',text:o[1],onclick:function(){ st.modo=o[0]; save(); stopPlay(); render(true); }}); }));
-  var head=el('div',{class:'hj-h'},[el('h2',{text:'Intervalos'}), el('span',{class:'dim small',text:harpName(S.harp)})]);
-  return [ el('section',{class:'sec iv-sec'},[head, modoSeg].concat(st.modo==='ouvir' ? ivTeste(harp,ctx,nat,st) : ivVer(harp,ctx,nat,st))) ];
-}
-function ivVer(harp, ctx, nat, st){
-  var v=ivBy(st.sel), a=st.root, b=st.desc ? a-v[0] : a+v[0], names=ivSpell(a,v,ctx,st.desc), inv=ivInv(v), wb=ivWhere(harp,b);
-  var rootChips=el('div',{class:'row iv-chips'},nat.map(function(n){ return el('button',{type:'button',class:'oit-chip','aria-pressed':n.midi===a?'true':'false',text:(n.dir===1?'+':'-')+n.hole+' '+mName(n.midi,ctx),onclick:function(){ st.root=n.midi; save(); render(true); }}); }));
-  var ivChips=el('div',{class:'row iv-chips'},IVS.map(function(x){ return el('button',{type:'button',class:'oit-chip','aria-pressed':x[3]===st.sel?'true':'false',text:x[3],title:x[2],onclick:function(){ st.sel=x[3]; save(); render(true); }}); }));
-  var dir=el('div',{class:'segm iv-dir',role:'group','aria-label':'Direção'},[[false,'↑ Ascendente'],[true,'↓ Descendente']].map(function(o){ return el('button',{type:'button','aria-pressed':st.desc===o[0]?'true':'false',text:o[1],onclick:function(){ st.desc=o[0]; save(); render(true); }}); }));
-  var tipo=v[1]<=2?'conjunto (de grau)':'disjunto (de salto)';
-  var info=el('div',{class:'iv-info'},[
-    el('p',{class:'iv-big'},[el('b',{text:names[0]+' → '+names[1]}), ' · '+v[2]]),
-    el('p',{text:ivTons(v[0])+' · '+(v[0]===0?'mesma altura':tipo)+(v[0]===6?' · trítono':'')}),
-    el('p',{text:'Na gaita: '+(ivWhere(harp,a)[0]||'?')+' → '+(wb.length?wb.join(' ou '):'fora da extensão da gaita')+(wb.length && !/^[+-]\d+$/.test(wb[0])?" (com bend ou overblow)":'')}),
-    el('p',{class:'dim',text:'Inversão (regra do 9): '+v[1]+' + '+inv[1]+' = 9 → '+inv[2]+', '+ivTons(inv[0])+'.'}) ]);
-  var play=function(chord){ stopPlay(); if(!wb.length && (b<36||b>108)) return; playSeq(chord?[{midis:[a,b]}]:[{midis:[a]},{midis:[b]}], 70); };
-  return [
-    el('p',{class:'dim small',text:'1ª nota (toque numa nota da gaita):'}), rootChips,
-    el('p',{class:'dim small',text:'Intervalo:'}), ivChips, dir, info,
-    el('div',{class:'row'},[ el('button',{class:'btn',type:'button',text:'▶ Melódico (uma depois da outra)',onclick:function(){ play(false); }}), el('button',{class:'btn tonal',type:'button',text:'▶ Harmônico (juntas)',onclick:function(){ play(true); }}) ]),
-    ivGrid(harp,a,b),
-    el('p',{class:'dim small',text:'Atalho: da tônica da escala maior até os outros graus, as 4ª, 5ª e 8ª são justas e as 2ª, 3ª, 6ª e 7ª são maiores. Meio tom a menos: maior vira menor, justa vira diminuta. Meio tom a mais: aumentada.'}) ];
-}
-function ivTeste(harp, ctx, nat, st){
-  var pool=IVS.filter(function(v){ return v[0]>0 && v[3]!=='5d' && (st.set==='todos' || IV_BASICO.indexOf(v[3])>=0); });
-  var q=S.ivq, sc=S.ivScore||(S.ivScore={ ok:0, n:0 });
-  var natM=nat.map(function(n){ return n.midi; });
-  var novo=function(){ for(var k=0;k<60;k++){ var v=pool[Math.floor(Math.random()*pool.length)], r=natM[Math.floor(Math.random()*natM.length)];
-      var t=st.tipo==='misto'?['asc','desc','harm'][Math.floor(Math.random()*3)]:st.tipo, b=t==='desc'?r-v[0]:r+v[0];
-      if(natM.indexOf(b)>=0){ S.ivq={ a:r, b:b, iv:v[3], t:t, resp:null }; return; } } };
-  var tocar=function(){ if(!S.ivq) return; var x=S.ivq; stopPlay(); playSeq(x.t==='harm'?[{midis:[x.a,x.b]}]:[{midis:[x.a]},{midis:[x.b]}], 70); };
-  var opts=function(lbl,key,arr){ return el('div',{class:'row iv-opt'},[el('span',{class:'dim small',text:lbl})].concat(arr.map(function(o){ return el('button',{type:'button',class:'oit-chip','aria-pressed':st[key]===o[0]?'true':'false',text:o[1],onclick:function(){ st[key]=o[0]; S.ivq=null; save(); render(true); }}); }))); };
-  var body=[];
-  if(!q){ body.push(el('p',{text:'O app toca um intervalo e você diz qual é. Comece pelo básico (3ª menor, 3ª Maior, 4ª, 5ª e 8ª) e depois passe para todos.'})); }
-  else {
-    var v=ivBy(q.iv), names=ivSpell(q.a,v,ctx,q.t==='desc');
-    body.push(el('p',{class:'iv-big'},[el('b',{text:q.resp==null?'Qual é o intervalo?':(q.resp===q.iv?'✓ Isso! ':'✗ Era ')+v[2]}), q.resp==null?' ('+(q.t==='harm'?'harmônico':q.t==='desc'?'melódico descendente':'melódico ascendente')+')':' · '+names[0]+' → '+names[1]+' · '+ivWhere(harp,q.a)[0]+' → '+ivWhere(harp,q.b)[0]]));
-    body.push(el('div',{class:'row iv-chips'},pool.map(function(x){ var cls='oit-chip'+(q.resp!=null && x[3]===q.iv?' iv-ok':'')+(q.resp!=null && x[3]===q.resp && q.resp!==q.iv?' iv-bad':'');
-      return el('button',{type:'button',class:cls,text:x[2],disabled:q.resp!=null,onclick:function(){ q.resp=x[3]; sc.n++; if(x[3]===q.iv) sc.ok++; save(); render(true); }}); })));
-    if(q.resp!=null) body.push(ivGrid(harp,q.a,q.b));
-  }
-  return [ opts('Intervalos:','set',[['basico','Básico'],['todos','Todos']]), opts('Tipo:','tipo',[['asc','↑ Melódico'],['desc','↓ Melódico'],['harm','Harmônico'],['misto','Misturado']]) ]
-    .concat(body).concat([ el('div',{class:'row'},[
-      el('button',{class:'btn',type:'button',text:q&&q.resp==null?'↻ Ouvir de novo':'▶ Novo intervalo',onclick:function(){ if(!q || q.resp!=null){ novo(); save(); render(true); } tocar(); }}),
-      q && q.resp!=null ? el('button',{class:'btn tonal',type:'button',text:'↻ Ouvir este de novo',onclick:tocar}) : null,
-      el('span',{class:'dim small',text:'Acertos: '+sc.ok+' de '+sc.n}),
-      sc.n ? el('button',{class:'btn ghost sm',type:'button',text:'Zerar',onclick:function(){ S.ivScore={ok:0,n:0}; save(); render(true); }}) : null ]) ]);
-}
+  var harp=harpObj(S.harp), ctx=harpCtx(S.harp), x=S.ivx||(S.ivx={ a:null, b:null }), st=curSt('interv'), cs=CURSOS.interv, mi=Math.min(st.m,cs.mods.length-1), nats=ivNat(harp).map(function(n){ return n.midi; });
+  var ex=el('div',{class:'ivx-card'}), dica=el('p',{class:'ivx-t','aria-live':'polite'}), map, pinta=function(){ [].forEach.call(map.querySelectorAll('[data-midi]'),function(e){ var m=+e.getAttribute('data-midi'); e.classList.toggle('ivx-a',m===x.a); e.classList.toggle('ivx-b',m===x.b && x.b!==x.a); }); };
+  var nome=function(m){ return C.pcName(m,ctx); }, passo=function(n,t,c){ return el('div',{class:'ivx-p'},[el('span',{text:n}), el('div',{},[el('b',{text:t}), el('p',{text:c})])]); };
+  var card=function(){ ex.textContent=''; ex.hidden=x.b==null;
+    if(x.a==null){ dica.textContent='1. Toque numa nota da gaita.'; return; }
+    if(x.b==null){ dica.textContent='2. '+ivN(nome(x.a))+' escolhido. Agora toque na segunda nota.'; return; }
+    var g=Math.min(x.a,x.b), u=Math.max(x.a,x.b), s=u-g, na=nome(g), nb=nome(u), I=ivInfo(na,nb,s), eq=null; IVS.forEach(function(v){ if(v[0]===(s>12?s%12||12:s) && v[3]!=='5d') eq=v; });
+    var tri=s%12===6; if(!I || ((I.q==='A'||I.q==='d') && !tri)){ var r=ivSobe(na,eq); if(r){ nb=r; I=ivInfo(na,nb,s)||I; } } if(!I) return;
+    var simp=s>12?eq[2]:null, d=I.num>8?((I.num-1)%7)+1:I.num, inv=I.num<=8?(9-I.num)+'ª '+IV_QN[IV_INVQ[I.q]]:null, par=I.just?'Uma '+I.num+'ª Justa':'Uma '+I.num+'ª Maior', base=s-(I.just?{J:0,A:1,d:-1}[I.q]:{M:0,m:-1,d:-2,A:1}[I.q]);
+    var oit=Math.floor((I.num-1)/7), comp=I.num>8, titulo=s===0?'Uníssono':I.num>14?(d===1?oit+' oitavas':d+'ª '+IV_QN[I.q]+' + '+oit+' oitavas'):I.nome, notas=ivN(x.a===u&&s?nb:nome(x.a))+' → '+ivN(x.b===u?nb:nome(x.b));
+    dica.textContent=notas+': '+titulo+'. Para ver outro, toque de novo numa 1ª nota.';
+    ex.appendChild(el('p',{class:'ivx-n'},[notas+' ',el('b',{text:titulo})]));
+    ex.appendChild(el('p',{class:'dim small',text:(s===0?'As duas notas têm a mesma altura.':x.b<x.a?'Descendente (a 2ª nota é mais grave). Para dar o nome, conta-se da grave para a aguda.':'Ascendente (a 2ª nota é mais aguda).')+((I.q==='A'||I.q==='d')&&!tri?' Soa igual a uma '+eq[2]+'.':'')}));
+    ex.appendChild(comp ? passo('1','Conte as letras: '+I.num, I.letras.slice(0,d).join(' · ')+': '+d+(d===1?' letra':' letras')+'. Some 7 para cada oitava que passou: '+d+' + '+(7*oit)+' = '+I.num+'.') : passo('1','Conte as letras: '+I.num, I.letras.join(' · ')+(I.num===1?'. É a mesma letra: 1ª.':'. As duas pontas contam: é uma '+I.num+'ª.')));
+    ex.appendChild(passo('2','Meça a distância: '+ivT(s), par+' tem '+ivT(base)+'. '+(base===s?'Bateu: '+IV_QN[I.q]+'.':'Aqui há '+ivT(Math.abs(base-s))+' a '+(s<base?'menos':'mais')+': '+IV_QN[I.q]+'.')));
+    if(simp && comp) ex.appendChild(passo('3','Passou da oitava: composto', d===1?'São '+oit+' oitavas exatas.':(oit===1?'É uma oitava':'São '+oit+' oitavas')+' mais uma '+simp+'.')); else if(inv && s>0) ex.appendChild(passo('3','Virando ao contrário: '+inv, 'De '+ivN(nb)+' subindo até '+ivN(na)+'. '+I.num+' + '+(9-I.num)+' = 9'+(I.q==='J'?', e Justa continua Justa.':', e '+IV_QN[I.q]+' vira '+IV_QN[IV_INVQ[I.q]]+'.')));
+    if(eq) ex.appendChild(el('p',{text:'Para que serve: '+IV_PAPEL[I.nome==='5ª diminuta'?'5d':eq[3]] }));
+    ex.appendChild(el('div',{class:'row'},[ el('button',{class:'btn sm',type:'button',text:'▶ Uma depois da outra',onclick:function(){ stopPlay(); playSeq([{midis:[x.a]},{midis:[x.b]}],70); }}), el('button',{class:'btn sm tonal',type:'button',text:'▶ Juntas',onclick:function(){ stopPlay(); playSeq([{midis:[x.a,x.b]}],70); }}), el('button',{class:'btn ghost sm',type:'button',text:'Limpar',onclick:function(){ x.a=x.b=null; save(); pinta(); card(); }}) ])); };
+  map=ivSolf(function(){ return harpView(harp,{ ctx:ctx, onTap:function(n){ if(x.a==null || x.b!=null){ x.a=n.midi; x.b=null; } else x.b=n.midi; save(); pinta(); card(); if(x.b!=null) ex.scrollIntoView({block:'nearest',behavior:'smooth'}); } }); }); map.classList.add('ivx');
+  if(x.a!=null && !harp.notes.some(function(n){ return n.midi===x.a; })) x.a=x.b=null; pinta(); card();
+  var fracos=Object.keys(S.ivW||{}).filter(function(k){ return S.ivW[k]>0.35 && ivBy(k); }).sort(function(a,b){ return S.ivW[b]-S.ivW[a]; }).slice(0,3).map(function(k){ return ivBy(k)[2]; });
+  return [ el('section',{class:'sec'},[ el('div',{class:'hj-h'},[el('h2',{text:'Intervalos'}), el('span',{class:'dim small',text:harpName(S.harp)})]),
+      el('p',{text:'Intervalo é a distância entre duas notas. Escolha duas na gaita e o app mostra como chegar ao nome.'}), dica, map, ex ]),
+    el('section',{class:'sec'},[ el('h3',{text:'Treino do dia'}), el('p',{class:'dim small',text:'Dez perguntas sorteadas do que o curso já ensinou.'+(fracos.length?' Voltando mais vezes, porque você errou: '+fracos.join(', ')+'.':' O que você errar volta mais vezes.')}), ivDrill({ q:ivTreinoQ(), qn:10, min:80 }) ]),
+    el('section',{class:'sec'},[ el('h3',{text:'Curso de intervalos'}), el('button',{type:'button',class:'cur-item now',onclick:ivModIr},[ el('span',{class:'cur-n',text:String(mi+1)}), el('span',{class:'two-t'},[el('b',{text:cs.mods[mi].t}), el('small',{text:cs.mods[mi].meta+' · módulo '+(mi+1)+' de '+cs.mods.length})]) ]) ]),
+    ivMaterial() ]; }
+function ivMaterial(){ return el('section',{class:'sec'},[ el('h3',{text:'Material da aula'}), el('p',{class:'dim small',text:'Anexe aqui o PDF do Luciano para ler junto. Ele fica só neste aparelho: não vai para o site nem para a nuvem.'}), anxBox('curso:interv') ]); }
 /* ---------- 12/12: Mapa › Oitavas em tongue block (material do Luciano) ---------- */
 var OIT_EX=[
   { n:1, nome:'Primeira oitava', pares:[[1,4,'+'],[1,4,'-'],[2,5,'+'],[3,6,'+'],[3,7,'-']] },
@@ -2128,10 +2168,10 @@ function viewPosicoes(){
 }
 function noteRank(n){ return n.kind==='nat'?0:n.kind==='bend'?1:2; }
 function viewGaita(){
-  var seg=S.harp.type==='diat' ? el('div',{class:'segm map-seg',role:'group','aria-label':'Mapa'},[['oit','★ Oitavas'],['mapa','Mapa'],['pos','Posições'],['int','Intervalos']].map(function(o){ return el('button',{type:'button','aria-pressed':(S.mapSeg||'mapa')===o[0]?'true':'false',text:o[1],onclick:function(){ S.mapSeg=o[0]; save(); render(true); }}); })) : null;
-  if(seg && S.mapSeg==='pos'){ return [seg].concat(viewPosicoes()); }
-  if(seg && S.mapSeg==='oit'){ return [seg].concat(viewOitavas()); }
-  if(seg && S.mapSeg==='int'){ return [seg].concat(viewIntervalos()); }
+  var dt=S.harp.type==='diat', seg=el('div',{class:'segm map-seg',role:'group','aria-label':'Mapa'},(dt?[['oit','★ Oitavas'],['mapa','Mapa'],['pos','Posições'],['int','Intervalos']]:[['mapa','Mapa'],['int','Intervalos']]).map(function(o){ return el('button',{type:'button','aria-pressed':((dt||S.mapSeg==='int'?S.mapSeg:null)||'mapa')===o[0]?'true':'false',text:o[1],onclick:function(){ S.mapSeg=o[0]; save(); render(true); }}); }));
+  if(dt && S.mapSeg==='pos'){ return [seg].concat(viewPosicoes()); }
+  if(dt && S.mapSeg==='oit'){ return [seg].concat(viewOitavas()); }
+  if(S.mapSeg==='int'){ return [seg].concat(viewIntervalos()); }
   var harp=harpObj(S.harp), ctx=harpCtx(S.harp), info=el('div',{class:'info dim',text:'Toque numa nota do mapa para ouvir e ver os detalhes.'});
   var hv=harpView(harp,{ctx:ctx,over:S.showOver,onTap:function(n){ info.textContent=describe(n,ctx); info.className='info'; }});
   liveCells(hv);
@@ -2352,36 +2392,18 @@ var CURSO=[
         Q("D.C. al Fine quer dizer…",["volte ao começo e termine no Fine","volte ao sinal e vá para a Coda","repita o último compasso"],0,"Da capo = do começo; Fine = fim."),
         Q("O sinal % num compasso significa…",["pausa","repetir o compasso anterior","tocar mais forte"],1,"É a forma curta de repetir um compasso inteiro.") ] }
 ]},
-{ id:'m3', t:'Intervalos', d:'A distância entre duas notas, base de escalas e acordes.', l:[
-  { id:'3.1', t:'O que é um intervalo', c:[
-    "**Intervalo** é a distância entre duas notas. Tocadas uma depois da outra, formam um intervalo **melódico**; tocadas juntas, um intervalo **harmônico**.",
-    "O nome do intervalo vem de contar as letras, incluindo a primeira e a última. De C a E são três letras (C, D, E): é uma **terça**. De C a G são cinco: uma **quinta**.",
-    "Essa contagem dá o número. Para saber o tamanho exato, contam-se os semitons, assunto da próxima lição.",
-    G("Toda melodia é uma sequência de intervalos. Quando você transpõe uma música para outra gaita, as notas mudam, mas os intervalos ficam idênticos.") ],
-    q:[ Q("De D a A, contando as letras, o intervalo é uma…",["quarta","quinta","sexta"],1,"D, E, F, G, A: cinco letras."),
-        Q("Duas notas tocadas ao mesmo tempo formam um intervalo…",["melódico","harmônico"],1,"Juntas = harmônico. Em sequência = melódico.") ] },
-  { id:'3.2', t:'Maiores, menores e justos', c:[
-    "O número sozinho não basta: C–E e C–Eb são ambos terças, mas soam diferentes. A **qualidade** resolve isso.",
-    U(["**Segundas, terças, sextas e sétimas** podem ser **maiores** ou **menores**. A menor tem um semitom a menos.","**Quartas, quintas e oitavas** são **justas**.","Um semitom acima do justo ou do maior é **aumentado**; um abaixo do justo ou do menor é **diminuto**."]),
-    "A tabela mostra todos os intervalos a partir da tônica escolhida no topo. Toque cada um e tente guardar o som:",
+{ id:'m3', t:'Intervalos', d:'O essencial para seguir na teoria. O estudo completo está no curso de intervalos.', l:[
+  { id:'3.1', t:'Intervalos: o essencial', c:[
+    "**Intervalo** é a distância entre duas notas. O **número** vem de contar as letras, com as duas pontas (C, D, E: terça). A **qualidade** vem da distância em semitons: maior, menor, justa, aumentada ou diminuta.",
+    "Para as próximas lições, guarde três: **terça menor** (3 semitons), **terça maior** (4) e **quinta justa** (7). A terça decide se um acorde é maior ou menor. Consulte os outros na tabela, a partir da tônica escolhida no topo:",
     W('intervalos'),
-    "A terça é a que mais importa por enquanto: **terça maior** (4 semitons) soa aberta e alegre; **terça menor** (3 semitons) soa fechada e triste. É ela que decide se um acorde é maior ou menor." ],
+    "O **trítono** (6 semitons) é a tensão que move a harmonia: dentro do G7 ele está entre B e F, e pede para resolver em C.",
+    W('ouvirTritono'),
+    "Para aprender a dar nome, inverter, reconhecer de ouvido e achar cada um na gaita, faça o curso:",
+    W('irIntervalos'),
+    G("Toda melodia é uma sequência de intervalos. Quando você transpõe uma música para outra gaita, as notas mudam, mas os intervalos ficam idênticos.") ],
     q:[ Q("Quantos semitons tem uma terça maior?",["3","4","5"],1,"Terça maior: 4 semitons. Terça menor: 3."),
-        Q("A quinta justa tem quantos semitons?",["5","6","7"],2,"Quinta justa = 7 semitons (C a G)."),
-        Q("Qual desses intervalos é chamado de justo?",["Terça","Quarta","Sexta"],1,"Quarta, quinta e oitava são justas.") ] },
-  { id:'3.3', t:'Tensão, repouso e inversão', c:[
-    "Alguns intervalos soam estáveis (**consonantes**): oitava, quinta, terças e sextas. Outros pedem movimento (**dissonantes**): segundas, sétimas e o trítono.",
-    "O **trítono** tem 6 semitons, exatamente meia oitava. É o intervalo mais instável e o motor da harmonia: dentro do acorde G7 ele aparece entre B e F, e é essa tensão que faz o G7 querer resolver em C.",
-    "**Inverter** um intervalo é passar a nota de baixo para cima. Os números sempre somam 9, e a qualidade troca: terça maior vira sexta menor, segunda menor vira sétima maior. O justo continua justo: a quinta vira quarta.",
-    W('ouvirTritono') ],
-    q:[ Q("Invertendo uma terça maior, o resultado é uma…",["sexta menor","sexta maior","quinta justa"],0,"3 + 6 = 9, e maior vira menor."),
-        Q("Quantos semitons tem o trítono?",["5","6","7"],1,"Seis semitons, metade da oitava.") ] },
-  { id:'3.4', t:'Treino de ouvido', c:[
-    "Reconhecer intervalos de ouvido é o que permite tirar música sem tablatura. Não é dom: é repetição.",
-    "O jogo toca duas notas a partir da tônica escolhida. Cante as duas antes de responder; quem canta o intervalo aprende muito mais rápido do que quem só ouve.",
-    W('ouvido'),
-    G("Depois de acertar aqui, ache o mesmo intervalo na gaita. Exemplo na diatônica em C: +4 para +5 é uma terça maior; +4 para +6, uma quinta justa; +4 para +7, uma oitava.") ],
-    q:[ Q("Para aprender intervalos mais rápido, o melhor é…",["só ouvir várias vezes","cantar as duas notas","ler sobre o assunto"],1,"Cantar obriga o ouvido a medir a distância.") ] }
+        Q("A quinta justa tem quantos semitons?",["5","6","7"],2,"Quinta justa = 7 semitons (C a G).") ] }
 ]},
 { id:'m4', t:'A escala maior', d:'A régua com que todo o resto é medido.', l:[
   { id:'4.1', t:'A fórmula', c:[
@@ -2906,6 +2928,7 @@ var WID={
     return el('div',{class:'ex'},[el('div',{class:'ex-h'},[el('b',{text:NN(sc.root)+' '+sc.nome.toLowerCase()}), playBtn('ouvir',function(){ playSeq(ms.map(function(m){ return {midis:[m]}; }),150); })]),
       el('div',{class:'degs'},sc.names.concat([sc.names[0]]).map(function(n,i){ return el('button',{class:'deg',type:'button',onclick:function(){ tone([ms[i]],AC().currentTime+0.01,0.6); }},[el('small',{text:i<sc.graus.length?sc.graus[i]:'8'}),NN(n)]); })) ]); },
   graus:function(){ return degreeTable(S.th.root,'maior'); },
+  irIntervalos:function(){ var st=curSt('interv'), c=CURSOS.interv; return el('div',{class:'row'},[el('button',{class:'btn pri',type:'button',text:'Curso de intervalos · módulo '+(Math.min(st.m,c.mods.length-1)+1)+' de '+c.mods.length,onclick:ivModIr})]); },
   intervalos:function(){ var r=S.th.root, b=exBase(r), ctx=C.scaleNotes(r,'maior');
     var names=['Uníssono','2ª menor','2ª maior','3ª menor','3ª maior','4ª justa','Trítono (4ª aum. / 5ª dim.)','5ª justa','6ª menor','6ª maior','7ª menor','7ª maior','Oitava justa'];
     var spellDeg=[1,2,2,3,3,4,5,5,6,6,7,7,8];
@@ -3009,7 +3032,7 @@ var WID={
 function go(tab){ S.tab=tab; save(); stopPlay(); render(); window.scrollTo(0,0); }
 function allLessons(curso){ var a=[]; (curso||CURSO).forEach(function(m){ m.l.forEach(function(l){ a.push({m:m,l:l}); }); }); return a; }
 function lessonDone(id){ return !!(S.course && S.course[id]); }
-function viewCurso(){ return courseView(CURSO,{ title:'Curso de teoria musical', key:'lesson', tonic:true }); }
+function viewTeoriaCurso(){ if(S.crs) delete S.crs['undefined']; return courseView(CURSO,{ title:'Curso de teoria musical', key:'lesson', tonic:true }); }
 /* curso genérico: serve para a teoria da gaita e para a do cajon */
 function courseView(curso, opt){
   var K=opt.key, all=allLessons(curso), done=all.filter(function(x){ return lessonDone(x.l.id); }).length, out=[];
@@ -4377,6 +4400,7 @@ function curPratica(cid, m, x, isProva){
     body=[ isv, res, insPractice(CURSOS[cid].kind, ip.seq, function(i){ isv.hl(i); }, { onDone:function(sec,avg){ var ok=sec<=lim && avg<=maxc; res.innerHTML=''; res.appendChild(el('b',{text:(ok?'✓ Passou: ':'✗ Ainda não: ')+Math.round(sec)+' s, desvio de '+Math.round(avg)+' cents'})); onRes(ok,{}); } }) ]; }
   else if(x.tipo==='tab' && CURSOS[cid].kind){ body=[ insTabBox(CURSOS[cid].kind, x.tab, x.bpm, key) ]; }
   else if(x.tipo==='notas'){ body=[ notasBox(Object.assign({},x,{ harp:harpObj(hs), ctx:harpCtx(hs) }), onRes) ]; }
+  else if(x.tipo==='iv'){ body=[ ivDrill(Object.assign({ prova:isProva },x), onRes) ]; }
   else if(x.tipo==='auto'){ body=[ autoBox(x, onRes) ]; }
   else if(x.tipo==='grade'){ body=[ x.g.l ? drBox(x.g,{ro:true}) : grooveBox(x.g,{ title:x.t, bpm:x.bpm }) ]; }
   else if(x.tipo==='tab'){ var harp=harpObj(hs), ctx=harpCtx(hs), parsed=C.parseTab(x.tab,harp), seq=C.tabSequence(parsed), te=tabElement(parsed,ctx), open=S.crsMic===key;
@@ -4401,7 +4425,7 @@ function curModView(cid, mi){
       el('div',{class:'row cur-nav'},[ el('button',{class:'btn ghost sm',type:'button',text:'‹ Módulos',onclick:function(){ S.crsMod[cid]=null; save(); render(); window.scrollTo(0,0); }}), el('span',{class:'dim small',text:c.t+' · módulo '+(mi+1)+' de '+c.mods.length})]),
       el('h2',{text:m.t}), m.meta?el('p',{class:'cur-meta',text:'Objetivo: '+m.meta}):null, status ]),
     el('section',{class:'sec'},[el('h3',{text:'1 · Entender'})].concat(m.teoria.map(function(p){ return el('p',{text:p}); })).concat(m.quiz&&m.quiz.length?[el('h4',{text:'Quiz'}), curQuiz(cid,m)]:[])),
-    el('section',{class:'sec'},[el('h3',{text:'2 · Praticar'}), el('p',{class:'dim small',text:'Comece no andamento inicial. Só suba 5 bpm quando sair limpo 4 vezes seguidas.'})].concat((m.ex||[]).map(function(x){ return curPratica(cid,m,x,false); }))),
+    el('section',{class:'sec'},[el('h3',{text:'2 · Praticar'}), el('p',{class:'dim small',text:c.semBpm?'Perguntas sorteadas. Repita até não precisar mais fazer a conta.':'Comece no andamento inicial. Só suba 5 bpm quando sair limpo 4 vezes seguidas.'})].concat((m.ex||[]).map(function(x){ return curPratica(cid,m,x,false); }))),
     rev.length?el('section',{class:'sec'},[el('h3',{text:'Revisão'}), el('p',{class:'dim small',text:'As provas dos módulos anteriores, para não perder o que já foi conquistado.'})].concat(rev)):null,
     m.prova?el('section',{class:'sec'},[el('h3',{text:'3 · Provar'}), el('p',{class:'dim small',text:'Passe na prova duas vezes para liberar o próximo módulo.'+(passes.length?' Aprovado em: '+passes.map(function(x){ return String(x).slice(0,10); }).filter(function(v,i,a){ return a.indexOf(v)===i; }).map(fmtDia).join(', ')+'.':'')}), curPratica(cid,m,m.prova,true)]):null ];
 }
@@ -4413,9 +4437,87 @@ function curList(cid){
     el('p',{class:'dim small',text:'Cada módulo: entender (com quiz), praticar e provar. O próximo abre quando o quiz tem 90% e a prova passa duas vezes.'}),
     el('div',{class:'cur-list'},c.mods.map(function(m,i){ var lock=i>st.m, done=curDone(cid,i);
       return el('button',{type:'button',class:'cur-item'+(lock?' lock':'')+(done?' done':'')+(i===st.m&&!done?' now':''),disabled:lock,onclick:function(){ (S.crsMod||(S.crsMod={}))[cid]=i; save(); render(); window.scrollTo(0,0); }},[
-        el('span',{class:'cur-n',text:done?'✓':lock?'🔒':String(i+1)}), el('span',{class:'two-t'},[el('b',{text:m.t}), el('small',{text:m.meta||''})]) ]); })) ]) ];
+        el('span',{class:'cur-n',text:done?'✓':lock?'🔒':String(i+1)}), el('span',{class:'two-t'},[el('b',{text:m.t}), el('small',{text:m.meta||''})]) ]); })) ]), c.fim?c.fim():null ];
 }
-window.__curso={ tempoScore:tempoScore, curPassProva:curPassProva, CURSOS:CURSOS };
+/* ---------- Curso de INTERVALOS (9 módulos): teoria própria + perguntas sorteadas (ivDrill) ---------- */
+CURSOS.interv={ t:'Curso de intervalos', ins:'gaita', semBpm:true, harpOf:function(){ return S.harp; }, fim:function(){ return ivMaterial(); },
+  intro:'Do nome das distâncias até achar cada uma na gaita e no acorde. Um passo por módulo. As perguntas são sorteadas, então cada rodada é diferente.',
+  mods:[
+  { id:'i1', t:'O número: conte as letras', meta:'dizer se é 2ª, 3ª, 5ª… sem pensar em sustenido',
+    teoria:['Todo intervalo tem nome e sobrenome, como "3ª Maior". Neste módulo, só o nome: o número.',
+      'Conte as letras da nota mais grave até a mais aguda, incluindo as duas. De Ré a Lá: Ré, Mi, Fá, Sol, Lá. Cinco letras, uma 5ª.',
+      'O erro mais comum é começar a contar na nota seguinte. A primeira nota já é o 1.',
+      'Sustenido e bemol não mudam o número. De Dó a Mi e de Dó a Mi bemol são três letras: as duas são 3ª.'],
+    quiz:[['De Fá a Lá, qual é o número?',['2ª','3ª','4ª'],1,'Fá, Sol, Lá.'],['De Dó a Sol e de Dó a Sol#: o número é…',['o mesmo','diferente'],0,'As letras são as mesmas; muda só o sobrenome.'],['Ao contar, a primeira nota…',['não conta','conta como 1'],1],['De Si a Dó (o vizinho de cima) é uma…',['1ª','2ª'],1,'Duas letras: Si, Dó.']],
+    ex:[{ id:'a', t:'Contar as letras', tipo:'iv', q:[['num']], qn:8 }], prova:{ t:'Número de 10 intervalos', tipo:'iv', q:[['num']], qn:10, min:90 }, treino:[['num'],['passo']] },
+  { id:'i2', t:'Tom e semitom: a régua', meta:'medir a distância entre quaisquer notas naturais',
+    teoria:['O sobrenome depende da distância medida em tons. Semitom (½ tom) é o menor passo; dois semitons formam 1 tom.',
+      'Entre notas naturais vizinhas há sempre 1 tom, menos em dois lugares: Mi–Fá e Si–Dó, que têm ½ tom. Decore esses dois e o resto se resolve.',
+      'Na cromática você sente isso no botão: apertar sobe ½ tom. Na diatônica, é o bend de meio tom.',
+      'Para medir, some os passos. De Dó a Fá: 1 (Dó–Ré) + 1 (Ré–Mi) + ½ (Mi–Fá) = 2½ tons.'],
+    quiz:[['Onde estão os meios-tons naturais?',['Mi–Fá e Si–Dó','Dó–Ré e Fá–Sol','Lá–Si e Ré–Mi'],0],['1 tom é igual a…',['2 semitons','3 semitons','½ semitom'],0],['De Ré a Fá há…',['1 tom','1½ tom','2 tons'],1,'Ré–Mi (1) + Mi–Fá (½).'],['De Fá a Si há…',['2½ tons','3 tons','3½ tons'],1,'Fá–Sol, Sol–Lá, Lá–Si: três tons inteiros. É o trítono.']],
+    ex:[{ id:'a', t:'Vizinhas: ½ tom ou 1 tom?', tipo:'iv', q:[['passo']], qn:8 },{ id:'b', t:'Somar os passos', tipo:'iv', q:[['tons',{max:3}]], qn:8 }], prova:{ t:'Medir 10 distâncias', tipo:'iv', q:[['tons',{max:4}],['tons',{max:4}],['passo']], qn:10, min:90 }, treino:[['tons',{max:4}]] },
+  { id:'i3', t:'O sobrenome pela escala maior', meta:'Maior, Justa, menor, Aumentada e diminuta',
+    teoria:['Pegue qualquer escala maior e meça da primeira nota até cada uma das outras. Só aparecem dois sobrenomes: 4ª, 5ª e 8ª são Justas; 2ª, 3ª, 6ª e 7ª são Maiores.',
+      'Os outros sobrenomes são ajustes de ½ tom. Tirou ½ tom de uma Maior, virou menor. Tirou de uma Justa ou de uma menor, virou diminuta. Somou ½ tom a uma Maior ou a uma Justa, virou Aumentada.',
+      'Repare: 4ª e 5ª nunca são maiores nem menores, e 3ª nunca é justa.',
+      'Exemplo com Ré. A escala de Ré maior tem Fá#, então Ré–Fá# é 3ª Maior. Ré–Fá tem ½ tom a menos: 3ª menor.',
+      'As medidas que valem decorar: 3ª menor 1½, 3ª Maior 2, 4ª Justa 2½, 5ª Justa 3½, 7ª menor 5, oitava 6.'],
+    quiz:[['Quais podem ser Justas?',['2ª, 3ª, 6ª e 7ª','4ª, 5ª e 8ª','todas'],1],['3ª Maior menos ½ tom vira…',['3ª diminuta','3ª menor','3ª Justa'],1],['5ª Justa menos ½ tom vira…',['5ª menor','5ª diminuta'],1,'Não existe 5ª menor.'],['4ª Justa mais ½ tom vira…',['4ª Maior','4ª Aumentada'],1],['A 3ª Maior tem…',['1½ tom','2 tons','2½ tons'],1]],
+    ex:[{ id:'a', t:'Só Maiores e Justas, a partir de Dó, Fá, Sol e Ré', tipo:'iv', q:[['nome',{set:['2M','3M','4J','5J','6M','7M'],roots:['C','F','G','D']}]], qn:8 },{ id:'b', t:'Agora com as menores e o trítono', tipo:'iv', q:[['nome',{roots:['C','F','G','D']}]], qn:10 }], prova:{ t:'Nome completo de 10 intervalos', tipo:'iv', q:[['nome',{roots:['C','F','G','D','A']}]], qn:10, min:90 }, treino:[['nome',{roots:['C','F','G','D','A']}]] },
+  { id:'i4', t:'O atalho das notas naturais', meta:'responder rápido, sem somar tons',
+    teoria:['Quando as duas notas são naturais, dá para achar o sobrenome só olhando se o caminho passa por Mi–Fá ou por Si–Dó.',
+      '2ª e 3ª: não passou por nenhum, é Maior. Passou por um, é menor. Sol–Si é Maior; Lá–Dó passa por Si–Dó, é menor.',
+      '6ª e 7ª: passou por um só, é Maior. Passou pelos dois, é menor.',
+      '4ª e 5ª: todas são Justas, com uma única exceção cada. Fá–Si é 4ª Aumentada e Si–Fá é 5ª diminuta. É o mesmo par de notas.',
+      'E se houver sustenido ou bemol? Ache primeiro o intervalo das naturais e depois ajuste o ½ tom. Ré–Fá é menor; subindo o Fá para Fá#, vira Maior.'],
+    quiz:[['Mi–Sol passa por Mi–Fá, então é…',['3ª Maior','3ª menor'],1],['Sol–Mi (subindo) passa só por Si–Dó, então é…',['6ª Maior','6ª menor'],0],['A única 4ª entre naturais que não é Justa é…',['Dó–Fá','Fá–Si','Si–Mi'],1],['Lá–Dó é 3ª menor. Lá–Dó# é…',['3ª Maior','3ª diminuta'],0]],
+    ex:[{ id:'a', t:'Entre notas naturais', tipo:'iv', q:[['nome',{nat:true,set:['2m','2M','3m','3M','4J','4A','5d','5J','6m','6M','7m','7M']}]], qn:10 },{ id:'b', t:'Ao contrário: qual é a nota?', tipo:'iv', q:[['nota',{set:['2M','3m','3M','4J','5J']}]], qn:8 }], prova:{ t:'Nome e nota, a partir de qualquer natural', tipo:'iv', q:[['nome',{}],['nota',{}]], qn:10, min:90 }, treino:[['nome',{}],['nota',{}]] },
+  { id:'i5', t:'Como ele aparece na música', meta:'melódico ou harmônico, grau ou salto, simples ou composto',
+    teoria:['O nome diz o tamanho. Estas palavras dizem como o intervalo foi tocado.',
+      'Melódico: uma nota depois da outra. Harmônico: as duas juntas. Na gaita, tocar dois furos ao mesmo tempo é um intervalo harmônico.',
+      'Ascendente sobe, descendente desce. Se ninguém disser nada, considere que sobe.',
+      'Conjunto (ou de grau) é a 2ª, o passo para a nota vizinha. Disjunto (ou de salto) é tudo que for maior. Melodia fácil de cantar anda mais por grau; o salto chama a atenção.',
+      'Simples cabe em uma oitava. Composto passa dela: 9ª, 11ª, 13ª. Para reduzir, tire 7: a 9ª é uma 2ª uma oitava acima.',
+      'Homônimas têm o mesmo nome e alturas diferentes (Fá e Fá#). Enarmônicas têm nomes diferentes e o mesmo som (Fá# e Sol bemol).'],
+    quiz:[['Dois furos soprados ao mesmo tempo formam um intervalo…',['melódico','harmônico'],1],['Um salto de 5ª é…',['conjunto','disjunto'],1],['A 11ª, reduzida, é uma…',['3ª','4ª','5ª'],1,'11 − 7 = 4.'],['Dó# e Ré bemol são…',['homônimas','enarmônicas'],1]],
+    ex:[{ id:'a', t:'Classificar', tipo:'iv', q:[['tipo'],['tipo'],['comp']], qn:10 }], prova:{ t:'Classificar 10 intervalos', tipo:'iv', q:[['tipo'],['tipo'],['tipo'],['comp']], qn:10, min:90 }, treino:[['tipo'],['comp']] },
+  { id:'i6', t:'Inversão: a regra do 9', meta:'trocar 6ª por 3ª e 7ª por 2ª na cabeça',
+    teoria:['Inverter é pegar a nota de baixo e passá-la uma oitava para cima. As notas são as mesmas; a distância muda.',
+      'Os dois números sempre somam 9: 2ª com 7ª, 3ª com 6ª, 4ª com 5ª.',
+      'O sobrenome troca: Maior vira menor, Aumentada vira diminuta, e vice-versa. Justa continua Justa.',
+      'Para que serve: intervalos grandes ficam fáceis. Quer a 6ª Maior acima de Dó? Desça uma 3ª menor: Lá. É a mesma nota, uma oitava abaixo.',
+      'Na gaita isso resolve furo que não alcança: se a nota de cima ficou longe, procure a inversão embaixo.'],
+    quiz:[['A inversão da 3ª Maior é…',['6ª Maior','6ª menor','5ª Justa'],1],['A inversão da 4ª Justa é…',['5ª Justa','5ª diminuta'],0],['Subir uma 7ª menor chega na mesma nota que descer uma…',['2ª Maior','2ª menor','3ª menor'],0],['Número do intervalo + número da inversão =',['7','8','9'],2]],
+    ex:[{ id:'a', t:'Inverter maiores, menores e justas', tipo:'iv', q:[['inv',{}]], qn:8 }], prova:{ t:'Inverter 10 intervalos', tipo:'iv', q:[['inv',{ext:true}]], qn:10, min:90 }, treino:[['inv',{ext:true}]] },
+  { id:'i7', t:'De ouvido', meta:'reconhecer 3ª menor, 3ª Maior, 4ª, 5ª e oitava',
+    teoria:['Até aqui você calculou. Agora o ouvido precisa reconhecer sozinho.',
+      'Cante as duas notas antes de responder. Quem canta aprende muito mais rápido do que quem só escuta.',
+      'Separe primeiro em dois grupos. Consonantes soam em repouso: oitava, 5ª, 4ª, 3ª e 6ª. Dissonantes pedem movimento: 2ª, 7ª e o trítono. Só isso já elimina metade das opções.',
+      'Depois, por contraste. A oitava parece a mesma nota. A 5ª é larga e estável. A 4ª parece pedir continuação. A 3ª Maior é clara; a 3ª menor, mais escura.',
+      'Use melodias que você já sabe tocar como lembrete: anote qual música sua começa com cada intervalo. O lembrete que você mesmo escolhe é o que gruda.',
+      'Errou? Ouça de novo já sabendo a resposta. É nessa hora que se aprende.'],
+    quiz:[['Antes de responder, o melhor é…',['responder rápido','cantar as duas notas'],1],['Qual soa quase como a mesma nota?',['4ª','5ª','8ª'],2],['A diferença entre 3ª Maior e 3ª menor é de…',['½ tom','1 tom'],0],['No ouvido, a 3ª menor costuma soar…',['mais clara que a Maior','mais escura que a Maior'],1]],
+    ex:[{ id:'a', t:'Três opções: 3ª Maior, 5ª e 8ª', tipo:'iv', q:[['ouv',{set:['3M','5J','8J']}]], qn:8, min:80 },{ id:'b', t:'3ª menor ou 3ª Maior?', tipo:'iv', q:[['ouv',{set:['3m','3M']}]], qn:8, min:80 },{ id:'c', t:'Desafio: todos, de qualquer jeito', tipo:'iv', q:[['ouv',{set:['2m','2M','3m','3M','4J','4A','5J','6m','6M','7m','7M','8J'],modo:'misto'}]], qn:10, min:60 }], prova:{ t:'Os cinco básicos, subindo', tipo:'iv', q:[['ouv',{}]], qn:10, min:80 }, treino:[['ouv',{}]] },
+  { id:'i8', t:'Na gaita', meta:'achar o intervalo pedido sem procurar',
+    teoria:['Agora junte tudo: você recebe uma nota e um intervalo e precisa achar o furo.',
+      'Na diatônica, todos os furos soprados são notas do mesmo acorde maior: do +4 ao +5 é 3ª Maior, do +5 ao +6 é 3ª menor, do +4 ao +6 é 5ª Justa e do +4 ao +7 é oitava.',
+      'Na cromática, o desenho se repete a cada 4 furos. O que você aprender nos furos 1 a 4 vale para os outros.',
+      'Primeiro diga em voz alta o nome da nota que procura. Só depois vá ao furo. É isso que tira você da tentativa e erro.',
+      'Você pode responder tocando no desenho ou com a gaita, pelo microfone. Com a gaita vale mais.'],
+    quiz:[['Do +4 ao +5 na diatônica é uma…',['3ª menor','3ª Maior','4ª Justa'],1],['Do +4 ao +7 é uma…',['5ª','7ª','8ª'],2],['Antes de ir ao furo, você deve…',['dizer o nome da nota','tentar alguns furos'],0],['O desenho da cromática se repete a cada…',['3 furos','4 furos'],1]],
+    ex:[{ id:'a', t:'Subindo: 3ª, 5ª e 8ª', tipo:'iv', q:[['acha',{set:['3m','3M','5J','8J']}]], qn:8, min:80 },{ id:'b', t:'Subindo e descendo', tipo:'iv', q:[['acha',{desc:true}]], qn:8, min:80 }], prova:{ t:'Achar 10 notas na gaita', tipo:'iv', q:[['acha',{desc:true,set:['2M','3m','3M','4J','5J','6M','7m','8J']}]], qn:10, min:80 }, treino:[['acha',{desc:true}]] },
+  { id:'i9', t:'Nos acordes e no improviso', meta:'saber qual nota tocar em cima de cada acorde',
+    teoria:['Acorde é uma pilha de terças: tônica, terça, quinta e, às vezes, sétima.',
+      'A terça decide a cor. 3ª Maior, acorde maior; 3ª menor, acorde menor. É a nota que mais vale a pena acertar quando o acorde muda.',
+      'A quinta quase sempre é Justa e só dá corpo. A sétima dá o caráter: C7 tem 7ª menor (blues); C7M tem 7ª Maior (jazz, bossa).',
+      'Num acorde com 7, a terça e a sétima formam um trítono. Em Sol7 são Si e Fá. Essa tensão puxa para o acorde seguinte: o Si sobe para Dó e o Fá desce para Mi.',
+      'Na escala menor harmônica aparecem intervalos que a escala maior não tem, como a 2ª Aumentada entre o 6º e o 7º grau. Em Lá menor: Fá e Sol#. É dali que vem aquele som "oriental".',
+      'Leve isto para Exercícios › Improviso › Alvo: a partir do nível 4, o alvo é justamente a terça.'],
+    quiz:[['O que define se o acorde é maior ou menor?',['a quinta','a terça','a sétima'],1],['A cifra C7 tem sétima…',['Maior','menor'],1],['O trítono de Sol7 é…',['Sol e Ré','Si e Fá','Sol e Si'],1],['Ré menor tem como terça…',['Fá','Fá#'],0],['De Lá (menor) até a relativa Dó maior há uma…',['3ª menor','3ª Maior'],0]],
+    ex:[{ id:'a', t:'Terça, sétima e trítono', tipo:'iv', q:[['acorde']], qn:10 }], prova:{ t:'Intervalos dentro dos acordes', tipo:'iv', q:[['acorde'],['acorde'],['nota',{set:['3m','3M','5J','7m','7M']}]], qn:10, min:90 }, treino:[['acorde']] }
+  ] };
+window.__curso={ IV_Q:IV_Q, ivInfo:ivInfo, ivExplica:ivExplica, tempoScore:tempoScore, curPassProva:curPassProva, CURSOS:CURSOS };
 function viewCurso(cid){ S.crsMod=S.crsMod||{}; var mi=S.crsMod[cid]; if(mi!=null && CURSOS[cid] && mi<=curSt(cid).m) return curModView(cid,mi); return curList(cid); }
 
 /* ---------- Curso de BATERIA (9 módulos) ---------- */
@@ -7220,7 +7322,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 100 (23/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 102 (23/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -7861,7 +7963,7 @@ function viewConsulta(){
 
 function viewTeoria(){
   var top=el('div',{class:'seg'},[chip('Curso',S.thTab!=='consulta',function(){ S.thTab='curso'; save(); render(); }),chip('Consulta por tom',S.thTab==='consulta',function(){ S.thTab='consulta'; save(); render(); })]);
-  return [top].concat(S.thTab==='consulta' ? viewConsulta() : viewCurso());
+  return [top].concat(S.thTab==='consulta' ? viewConsulta() : viewTeoriaCurso());
 }
 
 /* ---------- tela: Metrônomo ---------- */
@@ -7919,7 +8021,7 @@ var ICON={
 };
 function icon(name){ var s=document.createElementNS('http://www.w3.org/2000/svg','svg'); s.setAttribute('viewBox','0 0 24 24'); s.setAttribute('class','ic'); s.setAttribute('aria-hidden','true'); s.innerHTML=ICON[name]; return s; }
 var TABS=[['hoje','Hoje'],['musicas','Músicas'],['exercicios','Exercícios'],['gaita','Mapa'],['teoria','Teoria'],['curso','Curso']];
-var VIEWS={ ukulele:function(){ return viewIns('ukulele'); }, teclado:function(){ return viewIns('teclado'); }, flauta:function(){ return viewIns('flauta'); }, kalimba:function(){ return viewIns('kalimba'); }, violino:function(){ return viewIns('violino'); }, curso:function(){ var cid=S.crsGaita||(S.harp.type==='crom'?'crom':'diat'); return [el('section',{class:'sec'},[el('div',{class:'segm',role:'group','aria-label':'Curso',style:'max-width:420px'},[['diat','Diatônica'],['crom','Cromática']].map(function(o){ return el('button',{type:'button','aria-pressed':cid===o[0]?'true':'false',text:o[1],onclick:function(){ S.crsGaita=o[0]; save(); render(true); }}); }))])].concat(viewCurso(cid)); }, bateria:viewBateria, hoje:viewHoje, gaita:viewGaita, escalas:viewEscalas, exercicios:viewExercicios, musicas:viewMusicas, caderno:viewHoje, cajon:viewCajon, importar:viewImportar, rep:viewRep, transpor:viewTranspor, teoria:viewTeoria, metronomo:viewMetronomo, ajustes:viewAjustes, ficha:viewFicha, palco:viewPalco };
+var VIEWS={ ukulele:function(){ return viewIns('ukulele'); }, teclado:function(){ return viewIns('teclado'); }, flauta:function(){ return viewIns('flauta'); }, kalimba:function(){ return viewIns('kalimba'); }, violino:function(){ return viewIns('violino'); }, curso:function(){ var cid=S.crsGaita||(S.harp.type==='crom'?'crom':'diat'); return [el('section',{class:'sec'},[el('div',{class:'segm',role:'group','aria-label':'Curso',style:'max-width:420px'},[['diat','Diatônica'],['crom','Cromática'],['interv','Intervalos']].map(function(o){ return el('button',{type:'button','aria-pressed':cid===o[0]?'true':'false',text:o[1],onclick:function(){ S.crsGaita=o[0]; save(); render(true); }}); }))])].concat(viewCurso(cid)); }, bateria:viewBateria, hoje:viewHoje, gaita:viewGaita, escalas:viewEscalas, exercicios:viewExercicios, musicas:viewMusicas, caderno:viewHoje, cajon:viewCajon, importar:viewImportar, rep:viewRep, transpor:viewTranspor, teoria:viewTeoria, metronomo:viewMetronomo, ajustes:viewAjustes, ficha:viewFicha, palco:viewPalco };
 function isAux(t){ return t==='metronomo' || t==='ajustes' || t==='cajon' || t==='importar' || t==='rep' || t==='ficha' || t==='palco'; }
 function area(){ var aux=(S.tab==='metronomo'||S.tab==='ajustes'); if(S.tab==='rep' || S.tab==='importar' || S.tab==='ficha' || S.tab==='palco' || (S.back==='rep' && aux)) return 'rep'; if(S.tab==='cajon' || (S.back==='cajon' && aux)) return 'cajon'; if(S.tab==='bateria' || (S.back==='bateria' && aux)) return 'bateria'; if(S.tab==='kalimba' || (S.back==='kalimba' && aux)) return 'kalimba'; if(S.tab==='violino' || (S.back==='violino' && aux)) return 'violino'; if(S.tab==='flauta' || (S.back==='flauta' && aux)) return 'flauta'; if(S.tab==='ukulele' || (S.back==='ukulele' && aux)) return 'ukulele'; if(S.tab==='teclado' || (S.back==='teclado' && aux)) return 'teclado'; return 'gaita'; }
 function openAux(name){ if(S.tab===name){ S.tab=(S.back && S.back!==name)?S.back:'gaita'; } else { if(!isAux(S.tab) || ((S.tab==='cajon'||S.tab==='rep') && name!==S.tab)) S.back=S.tab; S.tab=name; } save(); stopPlay(); render(); window.scrollTo(0,0); }
@@ -8002,7 +8104,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=100;
+var APP_VER=102;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
