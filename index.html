@@ -4422,12 +4422,27 @@ var INS_GRP_RE={ kalimba:/[1-7][\'’°˙•^]*[,_]*/g, def:/@?[A-Ga-g][#b♯♭
 function insGroups(kind, ln){ return String(ln).replace(/\(([^()]*)\)/g,function(all,inner){ inner=inner.trim(); if(!inner) return ' ';
     var parts=/[\s+-]/.test(inner) ? inner.split(/[\s+-]+/).filter(Boolean) : (inner.match(INS_GRP_RE[kind]||INS_GRP_RE.def)||[inner]);
     return ' ('+parts.join('+')+') '; }).split(/\s+/).map(function(t){ return /^[^()\s-]+(-[^()\s-]+)+$/.test(t) ? '('+t.split('-').join('+')+')' : t; }).join(' '); }
-function insSeq(kind, txt){ var cfg=INS_CFG[kind], lines=String(txt||'').split('\n'), seq=[], view=[];
+/* 23/12: notas em português (Dó Ré Mi Fá Sol Lá Si, com ou sem acento, maiúscula ou não, # e b).
+   Sem marca de oitava, o app escolhe a oitava mais perto da nota anterior, dentro da extensão do instrumento.
+   Dó' (apóstrofo) = oitava de cima da base; Dó, (vírgula colada) = oitava de baixo; Dó5 = oitava exata. */
+var SOLF_PC={ do:0, re:2, mi:4, fa:5, sol:7, la:9, si:11 };
+var SOLF_BASE={ flauta:72, teclado:60, ukulele:60, violino:60, kalimba:60 };
+function solfTok(kind, t, prev, above){ var x=String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[.,;:!?]+$/,'');
+  var mm=/^(do|re|mi|fa|sol|la|si)(#|♯|b|♭|sust)?(['’]+|_+|\d)?$/.exec(x); if(!mm) return null;
+  var pc=(SOLF_PC[mm[1]]+(mm[2]==='b'||mm[2]==='♭'?-1:mm[2]?1:0)+12)%12, rg=(INS_CFG[kind]&&INS_CFG[kind].range)||[48,96], base=SOLF_BASE[kind]||60, o=mm[3]||'';
+  if(/^\d$/.test(o)){ var L=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][pc]+o, r=INS_CFG[kind]&&INS_CFG[kind].parse?INS_CFG[kind].parse(L):null; return r!=null?r:(+o+1)*12+pc; }
+  if(/['’]/.test(o)) return base+pc+12*o.length;
+  if(/_/.test(o)) return base+pc-12*o.length;
+  if(above!=null){ for(var u=above+1;u<=above+12;u++) if(u%12===pc) return u; }
+  var ref=prev!=null?prev:base+pc, best=null, bd=1e9;
+  for(var m=rg[0];m<=rg[1];m++){ if(m%12!==pc) continue; var d=Math.abs(m-ref)+(prev==null?Math.abs(m-(base+pc))*0:0); if(d<bd){ bd=d; best=m; } }
+  return best!=null?best:base+pc; }
+function insSeq(kind, txt){ var cfg=INS_CFG[kind], lines=String(txt||'').split('\n'), seq=[], view=[], prev=null;
   lines.forEach(function(ln,li){ var row=[]; insGroups(kind,ln).split(/\s+/).filter(Boolean).forEach(function(t){ if(t==='|'){ row.push({bar:true}); return; }
       var grp=/^\(.*\)$/.test(t); if(grp) t=t.slice(1,-1); var lbl=grp?'('+t.split('+').join(' ')+')':t;
       if(t.charAt(0)==='@'){ var ch=insTok2(kind,t); if(!ch){ row.push({bad:t}); return; } row.push({ i:seq.length, t:t }); seq.push({ midis:ch.midis, label:t, chord:true }); return; }
-      var ms=t.split('+').map(function(x){ return cfg.parse(x); }); if(ms.some(function(x){ return x==null; })){ row.push({bad:lbl}); return; }
-      row.push({ i:seq.length, t:lbl }); seq.push({ midis:ms, label:lbl }); }); view.push(row); });
+      var gPrev=null, ms=t.split('+').map(function(x,gi){ var sm=solfTok(kind,x,prev,gi?gPrev:null); if(sm!=null){ gPrev=sm; return sm; } return cfg.parse(x.replace(kind==='kalimba'?/[;.]$/:/[,;.]$/,'')); }); if(ms.some(function(x){ return x==null; })){ row.push({bad:lbl}); return; }
+      prev=ms[0]; row.push({ i:seq.length, t:lbl }); seq.push({ midis:ms, label:lbl }); }); view.push(row); });
   return { seq:seq, view:view }; }
 function insSeqEl(kind, parsed){ var cfg=INS_CFG[kind], els=[];
   var box=el('div',{class:'ins-seq'},parsed.view.map(function(row){ return el('div',{class:'ins-line'},row.map(function(x){
@@ -4674,7 +4689,7 @@ function viewFdDedilhado(){
 }
 INS_CFG.flauta={ t:'Flauta doce', sub:'soprano em Dó', tabs:[['hoje','Hoje','hoje'],['musicas','Músicas','musicas'],['exercicios','Exercícios','exercicios'],['dedilhado','Dedilhado','dedilhado'],['teoria','Teoria','teoria'],['curso','Curso','curso']],
   parse:function(t){ var m=vlParseTok(t); return m==null?null:m+12; }, tok:fdWritten, info:function(m){ return fdWritten(m)+' · '+fdTxt(fdDed(m)); },
-  hint:'Notas escritas com nome e oitava, como na partitura: C4 (o Dó mais grave) até A5. A flauta soprano soa uma oitava acima do escrito; o app já considera isso.' };
+  hint:'Pode escrever em português: Dó Ré Mi Fá Sol Lá Si (com ou sem acento, Fá#, Sib). Sem marca, o app escolhe a oitava mais perto da nota anterior; Dó\' é o Dó agudo e Dó_ desce uma oitava. Vírgulas entre as notas podem ficar. Ou com nome e oitava, como na partitura: C4 (o Dó mais grave) até A5. A flauta soprano soa uma oitava acima do escrito; o app já considera isso.' };
 var FD_SONGS=[{ t:'Brilha, Brilha, Estrelinha (em Sol)', txt:'G4 G4 D5 D5 E5 E5 D5\nC5 C5 B4 B4 A4 A4 G4', bpm:80, n:'Tradicional, domínio público.' },{ t:'Ode à Alegria (em Sol)', txt:'B4 B4 C5 D5 D5 C5 B4 A4 G4 G4 A4 B4 B4 A4 A4\nB4 B4 C5 D5 D5 C5 B4 A4 G4 G4 A4 B4 A4 G4 G4', bpm:90, n:'Domínio público.' }];
 var FD_EXS=[{ t:'Si, Lá, Sol (mão esquerda)', txt:'B4 A4 G4 A4 B4 B4 B4 | A4 A4 A4 B4 B4 B4', bpm:70 },{ t:'Escala de Dó (escrita C4 a C5)', txt:'C4 D4 E4 F4 G4 A4 B4 C5 C5 B4 A4 G4 F4 E4 D4 C4', bpm:60 },{ t:'Escala de Sol (com Fá#)', txt:'G4 A4 B4 C5 D5 E5 F#5 G5', bpm:60 },{ t:'Escala cromática (Dó a Dó)', txt:'C4 C#4 D4 Eb4 E4 F4 F#4 G4 G#4 A4 Bb4 B4 C5\nC5 B4 Bb4 A4 G#4 G4 F#4 F4 E4 Eb4 D4 C#4 C4', bpm:50, n:'Os meios furos do 6 e do 7 (Dó# e Mi♭ graves) são os mais difíceis: tape só um dos dois furinhos.' }];
 var FD_TEORIA=[
@@ -6857,7 +6872,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 97 (22/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 98 (23/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -7639,7 +7654,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=97;
+var APP_VER=98;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
@@ -7681,7 +7696,7 @@ function init(){
   setTimeout(checkUpdate,1500); document.addEventListener('visibilitychange',function(){ if(!document.hidden) checkUpdate(); });
   document.addEventListener('visibilitychange',function(){ if(!Sync.on()) return; if(document.hidden){ saveNow(); Sync.run(); } else if(Date.now()-(S.sync.last||0)>30000) Sync.run(); });
 }
-window.__gaita={ cifParse:cifParse, cifMidis:cifMidis, ukShape:ukShape, cifDetect:cifDetect, insSeq:insSeq, mergeDoc:mergeDoc, syncDoc:syncDoc, Chroma:Chroma, Groove:Groove, LibPlay:LibPlay, repEnsure:repEnsure, repDoImport:repDoImport, repPairs:repPairs, cromRotation:cromRotation, S:S, Mic:Mic, Metro:Metro, Sync:Sync, render:render, mergeDoc:mergeDoc, syncDoc:syncDoc, importCaderno:importCaderno, repParse:repParse, repTag:repTag, repSetIns:repSetIns, importCurso:importCurso, gParseSheet:gParseSheet, pdfLines:pdfLines };
+window.__gaita={ solfTok:solfTok, cifParse:cifParse, cifMidis:cifMidis, ukShape:ukShape, cifDetect:cifDetect, insSeq:insSeq, mergeDoc:mergeDoc, syncDoc:syncDoc, Chroma:Chroma, Groove:Groove, LibPlay:LibPlay, repEnsure:repEnsure, repDoImport:repDoImport, repPairs:repPairs, cromRotation:cromRotation, S:S, Mic:Mic, Metro:Metro, Sync:Sync, render:render, mergeDoc:mergeDoc, syncDoc:syncDoc, importCaderno:importCaderno, repParse:repParse, repTag:repTag, repSetIns:repSetIns, importCurso:importCurso, gParseSheet:gParseSheet, pdfLines:pdfLines };
 init();
 })();
 </script>
