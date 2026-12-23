@@ -4643,7 +4643,7 @@ function insList(kind, key, seeds, what){
     return el('div',{class:'dr-song'},[ head,
       el('div',{class:'row iv-chips'},DR_ST.map(function(s){ return el('button',{type:'button',class:'oit-chip','aria-pressed':x.st===s[0]?'true':'false',text:s[1],onclick:function(){ x.st=s[0]; x.u=Date.now(); save(); render(true); }}); }).concat([el('button',{type:'button',class:'oit-chip','aria-pressed':x.star?'true':'false',text:x.star?'★ Em foco':'☆ Em foco',onclick:function(){ x.star=!x.star; x.u=Date.now(); save(); render(true); }})])),
       tabHost,
-      anxBox(kind+':'+x.id),
+      anxBox(kind+':'+x.id,{ onText:function(tx,nm){ var nt=pdfToNotes(kind,tx); if(!nt){ toast('Esse PDF não tem notas em texto (provavelmente é partitura em imagem). Ele continua guardado aqui para você ler.'); render(true); return; } if(x.txt && !confirm('Trocar as notas atuais pelas do PDF?')){ render(true); return; } x.txt=nt; x.u=Date.now(); saveData(); render(true); toast('Notas lidas do PDF.'); } }),
       el('details',{class:'ins-edit',open:S[key+'EditOpen']===x.id,ontoggle:function(e){ S[key+'EditOpen']=e.target.open?x.id:null; }},[ el('summary',{text:'✏️ Editar: nome, notas, andamento e anotações'}),
         field(what==='ex'?'Nome do exercício':'Nome da música', el('input',{type:'text',value:x.t||'',oninput:function(e){ x.t=e.target.value; x.u=Date.now(); headT(); save(); },onchange:function(e){ if(!String(x.t||'').trim()){ x.t='Sem nome'; e.target.value=x.t; headT(); } saveData(); }})),
         what==='ex' ? null : field('Artista ou origem', el('input',{type:'text',value:x.a||'',placeholder:'opcional',onchange:function(e){ x.a=e.target.value.trim(); x.u=Date.now(); headT(); saveData(); }})),
@@ -4870,8 +4870,32 @@ var ANX={ db:null, open:function(){ var self=this; if(this.db) return Promise.re
   put:function(id,blob){ return this.open().then(function(db){ return new Promise(function(res,rej){ var t=db.transaction('files','readwrite'); t.objectStore('files').put(blob,id); t.oncomplete=res; t.onerror=function(){ rej(t.error); }; }); }); },
   get:function(id){ return this.open().then(function(db){ return new Promise(function(res,rej){ var r=db.transaction('files').objectStore('files').get(id); r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }); }); },
   del:function(id){ return this.open().then(function(db){ return new Promise(function(res){ var t=db.transaction('files','readwrite'); t.objectStore('files').delete(id); t.oncomplete=res; }); }); } };
+/* 23/12: PDF nas músicas de todos os instrumentos. Lê o texto do PDF mantendo as colunas (para a cifra ficar com o acorde em cima da sílaba certa) */
+function pdfLinesCol(items){ var rows=[], cws=[];
+  items.forEach(function(it){ if(!it.str || !it.str.trim()) return; var y=it.transform[5], x=it.transform[4], h=Math.abs(it.transform[3])||it.height||10, r=null;
+    if(it.width && it.str.length) cws.push(it.width/it.str.length);
+    for(var i=0;i<rows.length;i++){ if(Math.abs(rows[i].y-y)<Math.max(2,h*0.35)){ r=rows[i]; break; } }
+    if(!r){ r={ y:y, h:h, its:[] }; rows.push(r); } r.its.push({ x:x, s:it.str }); });
+  cws.sort(function(a,b){ return a-b; }); var cw=cws.length?cws[Math.floor(cws.length/2)]:5; if(!(cw>0.5)) cw=5;
+  var x0=Infinity; rows.forEach(function(r){ r.its.forEach(function(k){ if(k.x<x0) x0=k.x; }); });
+  rows.sort(function(a,b){ return b.y-a.y; }); var out=[], prev=null;
+  rows.forEach(function(r){ r.its.sort(function(a,b){ return a.x-b.x; }); var t='';
+    r.its.forEach(function(k){ var col=Math.max(0,Math.round((k.x-x0)/cw)); if(t.length<col) t+=new Array(col-t.length+1).join(' '); else if(t.length && !/\s$/.test(t) && !/^\s/.test(k.s) && col>t.length-1) t+=' '; t+=k.s; });
+    if(prev && (prev.y-r.y)>1.9*Math.max(prev.h,r.h)) out.push(''); out.push(t.replace(/\s+$/,'')); prev=r; });
+  return out; }
+function pdfTextCol(file){ var buf=file.arrayBuffer?file.arrayBuffer():new Promise(function(res,rej){ var rd=new FileReader(); rd.onload=function(){ res(rd.result); }; rd.onerror=rej; rd.readAsArrayBuffer(file); });
+  return Promise.all([buf, loadPdfJs()]).then(function(r){ return r[1].getDocument({ data:new Uint8Array(r[0]) }).promise; }).then(function(doc){ var out=[], chain=Promise.resolve();
+    for(var p=1;p<=doc.numPages;p++){ (function(p){ chain=chain.then(function(){ return doc.getPage(p); }).then(function(pg){ return pg.getTextContent(); }).then(function(tc){ out=out.concat(pdfLinesCol(tc.items)); out.push(''); }); })(p); }
+    return chain.then(function(){ return out.join('\n'); }); }); }
+/* do texto do PDF, fica só o que o app sabe tocar: a cifra inteira (acordes + letra) ou as linhas de notas */
+function pdfToNotes(kind, text){ var t=String(text||'').replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').trim(); if(!t) return '';
+  if(kind==='gaita'){ var keep=t.split('\n').filter(function(ln){ var tk=ln.trim().split(/\s+/).filter(Boolean); if(!tk.length) return false; var ok=tk.filter(function(x){ return /^[-+]?\d{1,2}('{1,3}|o|°)?[-+]?$/.test(x) || x==='|'; }).length; return ok/tk.length>=0.6; }); return keep.join('\n'); }
+  if(cifDetect(kind,t)) return t;
+  var keep=t.split('\n').filter(function(ln){ if(!ln.trim()) return false; var p=insSeq(kind,ln), n=0, bad=0; p.view.forEach(function(r){ r.forEach(function(x){ if(x.bar) return; if(x.bad) bad++; else n++; }); }); return n>0 && n/(n+bad)>=0.6; });
+  if(keep.length) return keep.join('\n');
+  var ch=t.split('\n').filter(function(ln){ return cifIsChordLine(ln); }); return ch.length?ch.join('\n'):''; }
 /* PDF/foto guardados neste aparelho, presos à música */
-function anxBox(owner){
+function anxBox(owner, opts){ opts=opts||{};
   var list=(S.anx||(S.anx={}))[owner]||[], box=el('div',{class:'anx'});
   var inp=el('input',{type:'file',accept:'application/pdf,image/*',multiple:true,hidden:true,onchange:function(e){ var fs=[].slice.call(e.target.files||[]); if(!fs.length) return;
     Promise.all(fs.map(function(f){ var id='anx'+Date.now()+Math.random().toString(36).slice(2,6); return ANX.put(id,f).then(function(){ (S.anx[owner]=S.anx[owner]||[]).push({ id:id, name:f.name, type:f.type }); }); }))
@@ -4881,6 +4905,7 @@ function anxBox(owner){
       slot.textContent=''; if(/^image\//.test(a.type)) slot.appendChild(el('img',{src:u,alt:a.name})); else slot.appendChild(el('div',{class:'row'},[el('button',{class:'btn sm',type:'button',text:'Abrir o PDF',onclick:function(){ window.open(u,'_blank'); }}), el('object',{data:u,type:'application/pdf',class:'anx-pdf'})])); }); };
     var open=S.anxOpen===a.id; if(open) show();
     return el('div',{class:'anx-item'},[ el('div',{class:'row between'},[ el('button',{class:'btn ghost sm',type:'button',text:(open?'▾ ':'▸ ')+(/^image\//.test(a.type)?'🖼 ':'📄 ')+a.name,onclick:function(){ S.anxOpen=open?null:a.id; save(); render(true); }}),
+      (opts.onText && !/^image\//.test(a.type)) ? el('button',{class:'btn ghost sm',type:'button',text:'Ler as notas deste PDF',onclick:function(ev){ var bt=ev.target; bt.disabled=true; bt.textContent='Lendo…'; ANX.get(a.id).then(function(b){ if(!b) throw new Error('o arquivo não está neste aparelho'); return pdfTextCol(b); }).then(function(tx){ opts.onText(tx, a.name); }).catch(function(err){ toast('Não consegui ler o PDF: '+(err&&err.message||err)); render(true); }); }}) : null,
       el('button',{class:'btn ghost sm',type:'button',text:'Remover',onclick:function(){ if(!confirm('Remover "'+a.name+'"?')) return; ANX.del(a.id); S.anx[owner]=list.filter(function(x){ return x!==a; }); save(); render(true); }}) ]), open?slot:null ]); });
   box.appendChild(el('div',{class:'row between'},[ el('b',{class:'small',text:'Partituras (PDF ou foto)'}), el('button',{class:'btn sm',type:'button',text:'+ Subir PDF ou foto',onclick:function(){ inp.click(); }}) ]));
   box.appendChild(inp); items.forEach(function(i){ box.appendChild(i); });
@@ -4890,8 +4915,12 @@ function anxBox(owner){
 /* importar música para kalimba, violino, flauta, ukulele, teclado: MusicXML vira notas; .txt vira o texto */
 function insImport(kind, key){
   var cfg=INS_CFG[kind];
-  var inp=el('input',{type:'file',accept:'.musicxml,.xml,.mxl,.txt,text/plain',hidden:true,onchange:function(e){ var f=e.target.files&&e.target.files[0]; if(!f) return;
-    var add=function(t,txt,bpm,n){ var id=key+Date.now(); (S[key]=S[key]||[]).push({ id:id, u:Date.now(), t:t, st:'a tirar', bpm:bpm||70, txt:txt, n:n||'' }); S[key+'Open']=id; saveData(); render(true); };
+  var inp=el('input',{type:'file',accept:'.musicxml,.xml,.mxl,.txt,text/plain,.pdf,application/pdf',hidden:true,onchange:function(e){ var f=e.target.files&&e.target.files[0]; if(!f) return; e.target.value='';
+    var add=function(t,txt,bpm,n){ var id=key+Date.now(); (S[key]=S[key]||[]).push({ id:id, u:Date.now(), t:t, st:'a tirar', bpm:bpm||70, txt:txt, n:n||'' }); S[key+'Open']=id; saveData(); render(true); return id; };
+    if(/\.pdf$/i.test(f.name) || f.type==='application/pdf'){ toast('Lendo o PDF…'); var aid='anx'+Date.now(), nm=f.name.replace(/\.pdf$/i,'');
+      pdfTextCol(f).then(function(tx){ var nt=pdfToNotes(kind,tx), ls=nt.split('\n'), f0=(ls[0]||'').trim(); if(f0 && f0.length<60 && !cifIsChordLine(f0) && cifDetect(kind,nt)){ nm=f0; nt=ls.slice(1).join('\n').replace(/^\n+/,''); } return nt; },function(){ return ''; }).then(function(nt){ var id=add(nm, nt, 70, 'Importado de '+f.name);
+        ANX.put(aid,f).then(function(){ var ow=kind+':'+id; (S.anx=S.anx||{})[ow]=[{ id:aid, name:f.name, type:'application/pdf' }]; save(); render(true); });
+        toast(nt?'PDF importado: as notas foram lidas e o PDF ficou guardado na música.':'O PDF ficou guardado na música, mas não tem notas em texto (deve ser partitura em imagem). Dá para ler o PDF ao lado e escrever as notas.'); }); return; }
     if(/\.txt$/i.test(f.name) || f.type==='text/plain'){ f.text().then(function(t){ add(f.name.replace(/\.txt$/i,''), t.trim(), 70, 'Importado de '+f.name); }); return; }
     mxReadFile(f).then(function(xml){ var sc=C.mxParse(xml); if(!sc.parts.length) throw new Error('sem notas'); var p=sc.parts[0], tr=+p.tr||0;
       var ms=[]; p.measures.forEach(function(evs){ evs.forEach(function(e){ if(!e.rest) ms.push(e.midi+tr); }); });
@@ -4901,7 +4930,7 @@ function insImport(kind, key){
       var fora=ms.filter(function(m){ return m+sh<R[0] || m+sh>R[1]; }).length;
       add(sc.title||f.name.replace(/\.(musicxml|xml|mxl)$/i,''), lines.join('\n'), p.tempo||70, 'Importado de '+f.name+(sc.parts.length>1?' (parte: '+p.name+')':'')+(sh?' · oitava ajustada':'')+(fora?' · '+fora+' notas fora da extensão do instrumento':''));
       toast('Partitura importada: '+ms.length+' notas.'+(fora?' Algumas notas ficaram fora da extensão.':'')); }).catch(function(err){ toast('Não consegui ler: '+(err&&err.message||err)); }); }});
-  return el('div',{class:'row'},[ inp, el('button',{class:'btn sm',type:'button',text:'⤒ Subir partitura (MusicXML ou .txt)',onclick:function(){ inp.click(); }}) ]);
+  return el('div',{class:'row'},[ inp, el('button',{class:'btn sm',type:'button',text:'⤒ Subir música (PDF, MusicXML ou .txt)',onclick:function(){ inp.click(); }}) ]);
 }
 
 var INS_KEYS={ ukulele:{ s:'ukSongs', e:'ukExs', ss:function(){ return UK_SONGS; }, es:function(){ return UK_EXS; }, te:function(){ return UK_TEORIA; }, lk:'ukLesson' }, teclado:{ s:'pnSongs', e:'pnExs', ss:function(){ return PN_SONGS; }, es:function(){ return PN_EXS; }, te:function(){ return PN_TEORIA; }, lk:'pnLesson' }, kalimba:{ s:'kbSongs', e:'kbExs', ss:function(){ return KB_SONGS; }, es:function(){ return KB_EXS; }, te:function(){ return KB_TEORIA; }, lk:'kbLesson' }, violino:{ s:'vlSongs', e:'vlExs', ss:function(){ return VL_SONGS; }, es:function(){ return VL_EXS; }, te:function(){ return VL_TEORIA; }, lk:'vlLesson' }, flauta:{ s:'fdSongs', e:'fdExs', ss:function(){ return FD_SONGS; }, es:function(){ return FD_EXS; }, te:function(){ return FD_TEORIA; }, lk:'fdLesson' } };
@@ -6872,7 +6901,7 @@ function viewAjustes(){
   if(oldNotes.length) out.push(el('section',{class:'sec'},[el('h2',{text:'Anotações antigas'}),
     el('p',{class:'dim small',text:'A aba Anotações saiu do app. Suas '+oldNotes.length+' anotações continuam guardadas: copie o texto para levar a outro lugar.'}),
     el('div',{class:'row'},[copyBtn(function(){ return oldNotes.map(function(n){ return '## '+(n.title||'Sem título')+'\n'+(n.text||''); }).join('\n\n'); })]) ]));
-  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 98 (23/12/2026).'}));
+  out.push(el('p',{class:'dim small',text:'Caderno de Música, versão 99 (23/12/2026).'}));
   setTimeout(paintSync,0);
   return out;
 }
@@ -7160,7 +7189,7 @@ var SONG_PASTE=null;
 document.addEventListener('paste',function(e){ if(S.tab!=='musicas' || !SONG_PASTE || S.songEdit) return; var t=e.target; if(t && (t.tagName==='TEXTAREA' || t.tagName==='INPUT')) return;
   var fs=[]; Array.prototype.forEach.call((e.clipboardData&&e.clipboardData.items)||[],function(it){ if(it.kind==='file' && /^image\//.test(it.type)){ var f=it.getAsFile(); if(f) fs.push(f); } }); if(fs.length){ e.preventDefault(); SONG_PASTE(fs); } });
 function viewMusicas(){ var song=curSong(), pick=function(id){ S.cur=id; S.songEdit=null; save(); stopPlay(); render(); musTopScroll(); };
-  return [musHead(), el('div',{class:'mus'},[libPanel(song,pick), el('div',{class:'mus-main'},viewMusicasMain(song).concat(song && S.songEdit!==song.id ? [el('section',{class:'sec'},[anxBox('g:'+song.id)])] : []))])]; }
+  return [musHead(), el('div',{class:'mus'},[libPanel(song,pick), el('div',{class:'mus-main'},viewMusicasMain(song).concat(song && S.songEdit!==song.id ? [el('section',{class:'sec'},[anxBox('g:'+song.id,{ onText:function(tx){ var nt=pdfToNotes('gaita',tx); if(!nt){ toast('Não achei tablatura de gaita em texto nesse PDF. Ele continua guardado aqui.'); render(true); return; } if(song.text && !confirm('Trocar a tablatura atual pela do PDF?')){ render(true); return; } song.text=nt; song.u=Date.now(); saveData(); render(true); toast('Tablatura lida do PDF.'); } })])] : []))])]; }
 function musHead(){ var fileIn=fileImportInput('songFile','songMsg');
   var addSong=function(){ var ex=null; S.songs.forEach(function(s){ if(!ex && !String(s.title||'').trim() && !songTextKey(s)) ex=s; });
     var id=ex?ex.id:'m'+Date.now(); if(!ex) S.songs.push({id:id,u:Date.now(),title:'',key:null,harp:S.harp,bpm:80,text:''}); S.cur=id; S.songEdit=id; S.libOpen=false; saveData(); render(); window.scrollTo(0,0); var t=document.getElementById('songTitle'); t&&t.focus(); };
@@ -7654,7 +7683,7 @@ function render(keepFocus){
   paintMini(); paintSync();
   if(keepFocus){ if(fid){ var f=document.getElementById(fid); if(f){ f.focus(); try{ if(ss!=null && f.setSelectionRange) f.setSelectionRange(ss,ss); }catch(e){} } } window.scrollTo(0,y); }
 }
-var APP_VER=98;
+var APP_VER=99;
 /* confere se o GitHub já tem versão mais nova que a aberta (o navegador guarda cópia antiga por alguns minutos) */
 function checkUpdate(){
   if(!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
@@ -7696,7 +7725,7 @@ function init(){
   setTimeout(checkUpdate,1500); document.addEventListener('visibilitychange',function(){ if(!document.hidden) checkUpdate(); });
   document.addEventListener('visibilitychange',function(){ if(!Sync.on()) return; if(document.hidden){ saveNow(); Sync.run(); } else if(Date.now()-(S.sync.last||0)>30000) Sync.run(); });
 }
-window.__gaita={ solfTok:solfTok, cifParse:cifParse, cifMidis:cifMidis, ukShape:ukShape, cifDetect:cifDetect, insSeq:insSeq, mergeDoc:mergeDoc, syncDoc:syncDoc, Chroma:Chroma, Groove:Groove, LibPlay:LibPlay, repEnsure:repEnsure, repDoImport:repDoImport, repPairs:repPairs, cromRotation:cromRotation, S:S, Mic:Mic, Metro:Metro, Sync:Sync, render:render, mergeDoc:mergeDoc, syncDoc:syncDoc, importCaderno:importCaderno, repParse:repParse, repTag:repTag, repSetIns:repSetIns, importCurso:importCurso, gParseSheet:gParseSheet, pdfLines:pdfLines };
+window.__gaita={ pdfToNotes:pdfToNotes, pdfLinesCol:pdfLinesCol, solfTok:solfTok, cifParse:cifParse, cifMidis:cifMidis, ukShape:ukShape, cifDetect:cifDetect, insSeq:insSeq, mergeDoc:mergeDoc, syncDoc:syncDoc, Chroma:Chroma, Groove:Groove, LibPlay:LibPlay, repEnsure:repEnsure, repDoImport:repDoImport, repPairs:repPairs, cromRotation:cromRotation, S:S, Mic:Mic, Metro:Metro, Sync:Sync, render:render, mergeDoc:mergeDoc, syncDoc:syncDoc, importCaderno:importCaderno, repParse:repParse, repTag:repTag, repSetIns:repSetIns, importCurso:importCurso, gParseSheet:gParseSheet, pdfLines:pdfLines };
 init();
 })();
 </script>
